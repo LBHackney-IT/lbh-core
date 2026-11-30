@@ -96,11 +96,12 @@ public sealed class SnsFixture(
 
     /// <summary>
     /// Purges all messages from every queue used in each SnsEventVerifier.
+    /// Waits for each purge to complete (same sync-over-async pattern as <see cref="Dispose"/>).
     /// </summary>
     public void PurgeAllQueueMessages()
     {
         foreach (var verifier in _snsVerifiersByTopic.Values)
-            verifier.PurgeQueueMessages();
+            verifier.PurgeQueueMessages().ConfigureAwait(false).GetAwaiter().GetResult();
     }
 
     /// <summary>

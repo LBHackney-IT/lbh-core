@@ -38,8 +38,8 @@ public interface ISnsFixture : IAsyncDisposable, IDisposable
 
     /// <summary>
     /// Purges all messages from every queue used in each SnsEventVerifier.
+    /// Waits for each purge to complete before returning.
     /// </summary>
-    /// <returns>Task</returns>
     void PurgeAllQueueMessages();
 
     /// <summary>

@@ -326,7 +326,7 @@ Injected into the mock application factory; used by tests to create topics and o
 | :----- | :---------- |
 | `CreateSnsTopic<T>(topicName, topicArnEnvVarName, snsAttrs = null)` | Creates a FIFO topic, sets `topicArnEnvVarName` to the ARN, and registers a verifier. Optional `snsAttrs` is an `IReadOnlyDictionary<string, string>` that is **copied** (the caller’s map is not mutated); FIFO attributes are then applied. |
 | `GetSnsEventVerifier()` / `GetSnsEventVerifier(topicName)` | Resolves the topic’s verifier — see [Verifying events](#Verifying-events). |
-| `PurgeAllQueueMessages` | Purges every registered verifier’s temporary queue (use between tests). |
+| `PurgeAllQueueMessages` | Purges every registered verifier’s temporary queue and waits for each purge to finish (use between tests). |
 | `Dispose` / `DisposeAsync` | Unsubscribes, deletes topics, and deletes temporary queues for all registered verifiers. Prefer async when the caller can await. |
 
 ## ISnsEventVerifier
