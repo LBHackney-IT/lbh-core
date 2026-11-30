@@ -57,9 +57,9 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
         var createQueueRequest = new CreateQueueRequest
         {
             QueueName = _sqsQueueName,
-            Attributes = new Dictionary<string, string>()
+            Attributes = new Dictionary<string, string>
             {
-                { QueueAttributeName.FifoQueue, "true" }
+                [QueueAttributeName.FifoQueue] = "true"
             }
         };
         var queueResponse = _amazonSQS.CreateQueueAsync(createQueueRequest).GetAwaiter().GetResult();
@@ -115,7 +115,7 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
     /// <returns>Task</returns>
     public async Task PurgeQueueMessages()
     {
-        var request = new PurgeQueueRequest()
+        var request = new PurgeQueueRequest
         {
             QueueUrl = _queueUrl
         };
@@ -168,7 +168,8 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
             return false;
         }
 
-        var payloadString = JsonDocument.Parse(msg.Body).RootElement.GetProperty("Message").GetString();
+        using var document = JsonDocument.Parse(msg.Body);
+        var payloadString = document.RootElement.GetProperty("Message").GetString();
         if (payloadString is null)
         {
             LastException = new InvalidOperationException("SNS envelope Message property was null.");

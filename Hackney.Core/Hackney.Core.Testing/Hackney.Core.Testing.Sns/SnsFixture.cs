@@ -36,9 +36,9 @@ public sealed class SnsFixture : ISnsFixture
                 "Environment variable Localstack_SnsServiceUrl must be set so the fixture can create an SQS client for event verification.");
         }
 
-        AmazonSQS = new AmazonSQSClient(new AmazonSQSConfig() { ServiceURL = localstackUrl });
+        AmazonSQS = new AmazonSQSClient(new AmazonSQSConfig { ServiceURL = localstackUrl });
 
-        _snsVerifiersByTopic = new Dictionary<string, ISnsEventVerifier>(StringComparer.Ordinal);
+        _snsVerifiersByTopic = new(StringComparer.Ordinal);
     }
 
     /// <summary>
@@ -119,9 +119,7 @@ public sealed class SnsFixture : ISnsFixture
         if (string.IsNullOrEmpty(topicName)) throw new ArgumentNullException(nameof(topicName));
         if (string.IsNullOrEmpty(topicArnEnvVarName)) throw new ArgumentNullException(nameof(topicArnEnvVarName));
 
-        var attributes = snsAttrs is null
-            ? new Dictionary<string, string>()
-            : new Dictionary<string, string>(snsAttrs);
+        Dictionary<string, string> attributes = snsAttrs is null ? [] : new(snsAttrs);
 
         attributes["FifoTopic"] = "true";
         attributes["ContentBasedDeduplication"] = "true";
@@ -130,7 +128,7 @@ public sealed class SnsFixture : ISnsFixture
         {
             Name = topicName,
             Attributes = attributes
-        }).Result;
+        }).GetAwaiter().GetResult();
 
         var topicArn = response.TopicArn
             ?? throw new InvalidOperationException($"CreateTopicAsync did not return a TopicArn for '{topicName}'.");
@@ -150,7 +148,7 @@ public sealed class SnsFixture : ISnsFixture
     private static string QueueNameForTopic(string topicName)
     {
         var baseName = topicName.EndsWith(".fifo", StringComparison.OrdinalIgnoreCase)
-            ? topicName.Substring(0, topicName.Length - ".fifo".Length)
+            ? topicName[..^".fifo".Length]
             : topicName;
 
         return $"test-messages-{baseName}.fifo";
