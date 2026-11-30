@@ -19,6 +19,8 @@ configures the fixture when xunit creates it.
 In addition the mock (web) applicaiton factory should implement the Dispose pattern and dispose of the SnsFixture appropriately. 
 In this way all topics and queues created for a test run are removed when it is done.
 
+`ISnsFixture` / `ISnsEventVerifier` implement both `IDisposable` and `IAsyncDisposable`. Prefer `DisposeAsync` (or `await using`) when the caller can await; existing sync `Dispose()` calls remain supported and wait for the same teardown.
+
 ### Api projects
 #### 1. Create / modify the mock web application factory
 `CreateSnsTopic` should be called once for each topic that needs to be created.

@@ -9,7 +9,7 @@ namespace Hackney.Core.Testing.Sns
     /// Sns fixture interface to be used to set up a local Sns instance for use in tests where a 
     /// "real" instance is required.
     /// </summary>
-    public interface ISnsFixture : IDisposable
+    public interface ISnsFixture : IAsyncDisposable, IDisposable
     {
         /// <summary>
         /// An IAmazonSimpleNotificationService reference

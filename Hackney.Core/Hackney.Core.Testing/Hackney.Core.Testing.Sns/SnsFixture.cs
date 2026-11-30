@@ -3,6 +3,7 @@ using Amazon.SimpleNotificationService.Model;
 using Amazon.SQS;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Hackney.Core.Testing.Sns
 {
@@ -23,6 +24,7 @@ namespace Hackney.Core.Testing.Sns
         public IAmazonSQS AmazonSQS { get; private set; }
 
         private readonly Dictionary<string, ISnsEventVerifier> _snsVerifers;
+        private bool _disposed;
 
         public SnsFixture(IAmazonSimpleNotificationService simpleNotificationService)
         {
@@ -33,22 +35,30 @@ namespace Hackney.Core.Testing.Sns
             _snsVerifers = new Dictionary<string, ISnsEventVerifier>();
         }
 
+        /// <summary>
+        /// Disposes all registered <see cref="ISnsEventVerifier"/> instances.
+        /// Prefer <see cref="DisposeAsync"/> when the caller can await; this sync path waits for the same cleanup.
+        /// </summary>
         public void Dispose()
         {
-            Dispose(true);
+            DisposeAsync().AsTask().GetAwaiter().GetResult();
             GC.SuppressFinalize(this);
         }
 
-        private bool _disposed;
-        protected virtual void Dispose(bool disposing)
+        /// <summary>
+        /// Disposes all registered <see cref="ISnsEventVerifier"/> instances and awaits teardown.
+        /// </summary>
+        public async ValueTask DisposeAsync()
         {
-            if (disposing && !_disposed)
-            {
-                foreach (var verifier in _snsVerifers)
-                    verifier.Value.Dispose();
+            if (_disposed)
+                return;
 
-                _disposed = true;
-            }
+            foreach (var verifier in _snsVerifers)
+                await verifier.Value.DisposeAsync().ConfigureAwait(false);
+
+            _snsVerifers.Clear();
+            _disposed = true;
+            GC.SuppressFinalize(this);
         }
 
         /// <summary>

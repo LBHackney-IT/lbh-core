@@ -6,7 +6,7 @@ namespace Hackney.Core.Testing.Sns
     /// <summary>
     /// Sns event verifier interface to be used to verify that an expected event is raised against the specified topic.
     /// </summary>
-    public interface ISnsEventVerifier : IDisposable
+    public interface ISnsEventVerifier : IAsyncDisposable, IDisposable
     {
         /// <summary>
         /// The last exception encountered whilst processing <see cref="ISnsEventVerifier.VerifySnsEventRaised{T}(Action{T})"/>

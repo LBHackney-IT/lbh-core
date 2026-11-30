@@ -23,6 +23,7 @@ namespace Hackney.Core.Testing.Sns
         private readonly string _subscriptionArn;
 
         private readonly string _sqsQueueName = "test-messages.fifo";
+        private bool _disposed;
 
         /// <summary>
         /// The last exception encountered whilst processing <see cref="ISnsEventVerifier.VerifySnsEventRaised{T}(Action{T})"/>
@@ -71,23 +72,30 @@ namespace Hackney.Core.Testing.Sns
             return options;
         }
 
+        /// <summary>
+        /// Unsubscribes, deletes the topic, and deletes the temporary queue.
+        /// Prefer <see cref="DisposeAsync"/> when the caller can await; this sync path waits for the same cleanup.
+        /// </summary>
         public void Dispose()
         {
-            Dispose(true);
+            DisposeAsync().AsTask().GetAwaiter().GetResult();
             GC.SuppressFinalize(this);
         }
 
-        private bool _disposed;
-        protected virtual void Dispose(bool disposing)
+        /// <summary>
+        /// Unsubscribes, deletes the topic, and deletes the temporary queue.
+        /// </summary>
+        public async ValueTask DisposeAsync()
         {
-            if (disposing && !_disposed)
-            {
-                _snsClient.UnsubscribeAsync(_subscriptionArn).GetAwaiter().GetResult();
-                _snsClient.DeleteTopicAsync(_topicArn).GetAwaiter().GetResult();
-                _amazonSQS.DeleteQueueAsync(_queueUrl).GetAwaiter().GetResult();
+            if (_disposed)
+                return;
 
-                _disposed = true;
-            }
+            await _snsClient.UnsubscribeAsync(_subscriptionArn).ConfigureAwait(false);
+            await _snsClient.DeleteTopicAsync(_topicArn).ConfigureAwait(false);
+            await _amazonSQS.DeleteQueueAsync(_queueUrl).ConfigureAwait(false);
+
+            _disposed = true;
+            GC.SuppressFinalize(this);
         }
 
         /// <summary>
