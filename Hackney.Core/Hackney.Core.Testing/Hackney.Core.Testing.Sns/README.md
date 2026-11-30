@@ -26,9 +26,16 @@ Publishing in the app under test usually still comes from [`Hackney.Core.Sns`](.
 | `Sns_LocalMode` | `true` |
 | `Localstack_SnsServiceUrl` | `http://localhost:4566` |
 
-`SnsFixture` builds its SQS client from `Localstack_SnsServiceUrl`. Topic names passed to `CreateSnsTopic` should end with `.fifo` (the fixture also sets FIFO topic attributes).
+`SnsFixture` uses an `IAmazonSQS` client for temporary verifier queues. Resolution order:
 
-Calling `ConfigureSnsFixture()` registers `ISnsFixture` → `SnsFixture` as a singleton.
+1. If an `IAmazonSQS` is already registered in DI (or passed to the constructor), that instance is used
+2. Otherwise the fixture creates an SQS client from `Localstack_SnsServiceUrl` (required in that case)
+
+Typical use of factories only sets the env var and does not register SQS itself. Supplying `IAmazonSQS` is useful when you already have a Localstack-configured client, or in unit tests that mock AWS.
+
+Topic names passed to `CreateSnsTopic` should end with `.fifo` (the fixture also sets FIFO topic attributes).
+
+Calling `ConfigureSnsFixture()` registers `ISnsFixture` → `SnsFixture` and `ISnsEventVerifier` → `SnsEventVerifier` as singletons (`TryAdd`, so a second call does not duplicate them).
 
 This package is built with **nullable reference types** enabled. Non-NRT consumers do not need to change anything; null arguments still fail at runtime via argument checks. NRT-enabled consumers should treat nullable returns as such — especially `GetSnsEventVerifier()` / `GetSnsEventVerifier(topicName)` (`ISnsEventVerifier?`) and `LastException` (`Exception?`).
 
@@ -310,8 +317,8 @@ Injected into the mock application factory; used by tests to create topics and o
 
 | Property | Description |
 | :------- | :---------- |
-| `SimpleNotificationService` | `IAmazonSimpleNotificationService` used for topic operations. |
-| `AmazonSQS` | `IAmazonSQS` used by verifiers for temporary queues. |
+| `SimpleNotificationService` | `IAmazonSimpleNotificationService` used for topic operations (constructor-injected). |
+| `AmazonSQS` | `IAmazonSQS` used by verifiers for temporary queues. Optional constructor/DI parameter; if omitted, created from `Localstack_SnsServiceUrl`. |
 
 #### Methods
 
