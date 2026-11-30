@@ -291,8 +291,9 @@ public async Task ThenTheThingCreatedEventIsRaised(ISnsFixture snsFixture)
         actual.Version.Should().Be(EventConstants.V1VERSION);
     };
 
-    // Retrieve the right verifier reference
-    var snsVerifier = snsFixture.GetSnsEventVerifier<EventEntitySns>();
+    // Retrieve the verifier (parameterless when only one topic exists; otherwise pass the topic name to disambiguate which topic is requested)
+    var snsVerifier = snsFixture.GetSnsEventVerifier();
+    // var snsVerifier = snsFixture.GetSnsEventVerifier("some-topic-name");
 
     // Verify our event was raised
     var isValid = await snsVerifier.VerifySnsEventRaised<EventEntitySns>(verifyFunc);
@@ -329,6 +330,7 @@ It contains the following:
 #### Methods
 * `CreateSnsTopic` - Called within the mock application factory's startup to create the required Sns topic used by the code under test.
 * `PurgeAllQueueMessages` - This method can be used in cleanup to purge all queue messages from all `SnsEventVerifier`s for the specific topic.
-* `GetSnsEventVerifier` - A method that can be used by tests to retrieve the `SnsEventVerifier` for the spcified topic so that the test 
-can validate that the expected event was actually raised with the expected data.
+* `GetSnsEventVerifier` - Retrieves the `SnsEventVerifier` so a test can validate that the expected event was raised.
+  - `GetSnsEventVerifier()` — when exactly one topic is registered; throws `InvalidOperationException` if more than one exists (cannot infer which verifier to return).
+  - `GetSnsEventVerifier(topicName)` — when multiple topics are registered (e.g. processes + tenure + person).
  

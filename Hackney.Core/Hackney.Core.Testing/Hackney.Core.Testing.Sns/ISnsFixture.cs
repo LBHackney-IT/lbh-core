@@ -22,11 +22,21 @@ namespace Hackney.Core.Testing.Sns
         IAmazonSQS AmazonSQS { get; }
 
         /// <summary>
-        /// Retrieves the SnsEventVerifier appropriate to the specified event type.
+        /// Retrieves the only registered <see cref="ISnsEventVerifier"/>.
         /// </summary>
-        /// <typeparam name="T">The type used for the event payload</typeparam>
-        /// <returns><see cref="ISnsEventVerifier"/> reference or null</returns>
-        ISnsEventVerifier GetSnsEventVerifier<T>() where T : class;
+        /// <returns>The verifier when exactly one topic has been created; otherwise <c>null</c> when none exist.</returns>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when more than one topic has been created — pass the topic name to
+        /// <see cref="GetSnsEventVerifier(string)"/> instead.
+        /// </exception>
+        ISnsEventVerifier GetSnsEventVerifier();
+
+        /// <summary>
+        /// Retrieves the <see cref="ISnsEventVerifier"/> for the specified topic name.
+        /// </summary>
+        /// <param name="topicName">The topic name passed to <see cref="CreateSnsTopic{T}"/></param>
+        /// <returns>The verifier, or <c>null</c> if no verifier was registered for that topic.</returns>
+        ISnsEventVerifier GetSnsEventVerifier(string topicName);
 
         /// <summary>
         /// Purges all messages from every queue used in each SnsEventVerifier.

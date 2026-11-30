@@ -22,7 +22,7 @@ namespace Hackney.Core.Testing.Sns
         private readonly string _queueUrl;
         private readonly string _subscriptionArn;
 
-        private readonly string _sqsQueueName = "test-messages.fifo";
+        private readonly string _sqsQueueName;
         private bool _disposed;
 
         /// <summary>
@@ -38,11 +38,17 @@ namespace Hackney.Core.Testing.Sns
         /// <param name="amazonSQS">The SQS client</param>
         /// <param name="snsClient">The SNS client</param>
         /// <param name="topicArn">The arn of the topic</param>
-        public SnsEventVerifier(IAmazonSQS amazonSQS, IAmazonSimpleNotificationService snsClient, string topicArn)
+        /// <param name="sqsQueueName">FIFO queue name unique to this topic (must end with .fifo)</param>
+        public SnsEventVerifier(
+            IAmazonSQS amazonSQS,
+            IAmazonSimpleNotificationService snsClient,
+            string topicArn,
+            string sqsQueueName = "test-messages.fifo")
         {
             _amazonSQS = amazonSQS;
             _snsClient = snsClient;
             _topicArn = topicArn;
+            _sqsQueueName = sqsQueueName;
             _jsonOptions = CreateJsonOptions();
 
             var createQueueRequest = new CreateQueueRequest

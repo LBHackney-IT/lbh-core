@@ -3,6 +3,7 @@ using Amazon.SimpleNotificationService.Model;
 using Amazon.SQS;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace Hackney.Core.Testing.Sns
@@ -23,7 +24,7 @@ namespace Hackney.Core.Testing.Sns
         /// </summary>
         public IAmazonSQS AmazonSQS { get; private set; }
 
-        private readonly Dictionary<string, ISnsEventVerifier> _snsVerifers;
+        private readonly Dictionary<string, ISnsEventVerifier> _snsVerifiersByTopic;
         private bool _disposed;
 
         public SnsFixture(IAmazonSimpleNotificationService simpleNotificationService)
@@ -32,7 +33,7 @@ namespace Hackney.Core.Testing.Sns
             var localstackUrl = Environment.GetEnvironmentVariable("Localstack_SnsServiceUrl");
             AmazonSQS = new AmazonSQSClient(new AmazonSQSConfig() { ServiceURL = localstackUrl });
 
-            _snsVerifers = new Dictionary<string, ISnsEventVerifier>();
+            _snsVerifiersByTopic = new Dictionary<string, ISnsEventVerifier>(StringComparer.Ordinal);
         }
 
         /// <summary>
@@ -53,44 +54,60 @@ namespace Hackney.Core.Testing.Sns
             if (_disposed)
                 return;
 
-            foreach (var verifier in _snsVerifers)
-                await verifier.Value.DisposeAsync().ConfigureAwait(false);
+            foreach (var verifier in _snsVerifiersByTopic.Values)
+                await verifier.DisposeAsync().ConfigureAwait(false);
 
-            _snsVerifers.Clear();
+            _snsVerifiersByTopic.Clear();
             _disposed = true;
             GC.SuppressFinalize(this);
         }
 
         /// <summary>
-        /// Retrieves the SnsEventVerifier appropriate to the specified event type.
+        /// Retrieves the only registered <see cref="ISnsEventVerifier"/>.
         /// </summary>
-        /// <typeparam name="T">The type used for the event payload</typeparam>
-        /// <returns><see cref="ISnsEventVerifier"/> reference or null</returns>
-        public ISnsEventVerifier GetSnsEventVerifier<T>() where T : class
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when more than one topic has been created — the verifier cannot be inferred.
+        /// </exception>
+        public ISnsEventVerifier GetSnsEventVerifier()
         {
-            var name = typeof(T).Name;
-            return _snsVerifers.ContainsKey(name) ? _snsVerifers[name] : null;
+            if (_snsVerifiersByTopic.Count == 0)
+                return null;
+
+            if (_snsVerifiersByTopic.Count > 1)
+            {
+                var topicNames = string.Join(", ", _snsVerifiersByTopic.Keys.OrderBy(x => x, StringComparer.Ordinal));
+                throw new InvalidOperationException(
+                    "Cannot infer which SnsEventVerifier to return because multiple topics are registered: " +
+                    $"({topicNames}). Call GetSnsEventVerifier(topicName) with the topic name used in CreateSnsTopic.");
+            }
+
+            return _snsVerifiersByTopic.Values.First();
+        }
+
+        /// <summary>
+        /// Retrieves the <see cref="ISnsEventVerifier"/> for the specified topic name.
+        /// </summary>
+        public ISnsEventVerifier GetSnsEventVerifier(string topicName)
+        {
+            if (string.IsNullOrEmpty(topicName))
+                throw new ArgumentNullException(nameof(topicName));
+
+            return _snsVerifiersByTopic.TryGetValue(topicName, out var verifier) ? verifier : null;
         }
 
         /// <summary>
         /// Purges all messages from every queue used in each SnsEventVerifier.
         /// </summary>
-        /// <returns>Task</returns>
         public void PurgeAllQueueMessages()
         {
-            foreach (var verifier in _snsVerifers)
-                verifier.Value.PurgeQueueMessages();
+            foreach (var verifier in _snsVerifiersByTopic.Values)
+                verifier.PurgeQueueMessages();
         }
 
         /// <summary>
         /// Creates the required Sns topic in the configured Sns instance. 
         /// Also creates an <see cref="SnsEventVerifier"/> for the topic.
         /// </summary>
-        /// <typeparam name="T">The type used for the event payload</typeparam>
-        /// <param name="topicName">The topic name required</param>
-        /// <param name="topicArnEnvVarName">The name of the environment variable against which the created topic arn will be set.</param>
-        /// <param name="snsAttrs">(Optional) Additional attributes to use in the topic creation. Copied; the caller's dictionary is not mutated.</param>
-        /// <returns>Task</returns>
         /// <exception cref="System.ArgumentNullException">If the topicName or topicArnEnvVarName are not provided</exception>
         public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string> snsAttrs = null) where T : class
         {
@@ -112,7 +129,23 @@ namespace Hackney.Core.Testing.Sns
 
             Environment.SetEnvironmentVariable(topicArnEnvVarName, response.TopicArn);
 
-            _snsVerifers[typeof(T).Name] = (new SnsEventVerifier(AmazonSQS, SimpleNotificationService, response.TopicArn));
+            _snsVerifiersByTopic[topicName] = new SnsEventVerifier(
+                AmazonSQS,
+                SimpleNotificationService,
+                response.TopicArn,
+                QueueNameForTopic(topicName));
+        }
+
+        /// <summary>
+        /// Builds a unique FIFO queue name per topic so multiple topics do not share one SQS queue.
+        /// </summary>
+        private static string QueueNameForTopic(string topicName)
+        {
+            var baseName = topicName.EndsWith(".fifo", StringComparison.OrdinalIgnoreCase)
+                ? topicName.Substring(0, topicName.Length - ".fifo".Length)
+                : topicName;
+
+            return $"test-messages-{baseName}.fifo";
         }
     }
 }
