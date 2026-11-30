@@ -14,7 +14,7 @@ namespace Hackney.Core.Testing.Sns
         /// <returns>The ServiceCollection</returns>
         public static IServiceCollection ConfigureSnsFixture(this IServiceCollection services)
         {
-            if (services is null) throw new ArgumentNullException(nameof(services));
+            ArgumentNullException.ThrowIfNull(services);
 
             services.TryAddSingleton<ISnsEventVerifier, SnsEventVerifier>();
             services.TryAddSingleton<ISnsFixture, SnsFixture>();

@@ -12,7 +12,7 @@ namespace Hackney.Core.Testing.Sns
     /// Sns fixture class to be used to set up a local Sns instance for use in tests where a 
     /// "real" instance is required.
     /// </summary>
-    public class SnsFixture : ISnsFixture
+    public sealed class SnsFixture : ISnsFixture
     {
         /// <summary>
         /// An IAmazonSimpleNotificationService reference

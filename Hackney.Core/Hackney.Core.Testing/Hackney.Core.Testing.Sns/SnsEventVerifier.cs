@@ -12,7 +12,7 @@ namespace Hackney.Core.Testing.Sns
     /// <summary>
     /// Sns event verifier class used to verify that an expected event is raised against the specified topic.
     /// </summary>
-    public class SnsEventVerifier : ISnsEventVerifier
+    public sealed class SnsEventVerifier : ISnsEventVerifier
     {
         private readonly JsonSerializerOptions _jsonOptions;
 
@@ -127,9 +127,11 @@ namespace Hackney.Core.Testing.Sns
         /// </param>
         /// <returns>true if a message in the temporary queue satisfies the verification function.
         /// false if no message in the temporary queue satisfies the verification function.</returns>
-        /// <exception cref="System.Exception">If no SQS messages are found.</exception>
+        /// <exception cref="InvalidOperationException">Recorded on <see cref="LastException"/> if no SQS messages are found.</exception>
         public async Task<bool> VerifySnsEventRaised<T>(Action<T> verifyFunction) where T : class
         {
+            ArgumentNullException.ThrowIfNull(verifyFunction);
+
             bool eventFound = false;
             var request = new ReceiveMessageRequest(_queueUrl)
             {
@@ -139,7 +141,7 @@ namespace Hackney.Core.Testing.Sns
             var response = await _amazonSQS.ReceiveMessageAsync(request).ConfigureAwait(false);
 
             if (response.Messages.Count == 0)
-                LastException = new Exception("No SQS messages received.");
+                LastException = new InvalidOperationException("No SQS messages received.");
 
             foreach (var msg in response.Messages)
             {

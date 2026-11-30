@@ -13,7 +13,9 @@
   </PropertyGroup>
 
   <PropertyGroup Label="Compilation">
-    <NoWarn>S1066;S4457</NoWarn>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <AnalysisMode>All</AnalysisMode>
   </PropertyGroup>
 
   <PropertyGroup Label="Packaging">
