@@ -89,22 +89,25 @@ namespace Hackney.Core.Testing.Sns
         /// <typeparam name="T">The type used for the event payload</typeparam>
         /// <param name="topicName">The topic name required</param>
         /// <param name="topicArnEnvVarName">The name of the environment variable against which the created topic arn will be set.</param>
-        /// <param name="snsAttrs">(Optional) List of additional attributes to use in the topic creation.</param>
+        /// <param name="snsAttrs">(Optional) Additional attributes to use in the topic creation. Copied; the caller's dictionary is not mutated.</param>
         /// <returns>Task</returns>
         /// <exception cref="System.ArgumentNullException">If the topicName or topicArnEnvVarName are not provided</exception>
-        public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, Dictionary<string, string> snsAttrs = null) where T : class
+        public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string> snsAttrs = null) where T : class
         {
             if (string.IsNullOrEmpty(topicName)) throw new ArgumentNullException(nameof(topicName));
             if (string.IsNullOrEmpty(topicArnEnvVarName)) throw new ArgumentNullException(nameof(topicArnEnvVarName));
 
-            snsAttrs = snsAttrs ?? new Dictionary<string, string>();
-            snsAttrs.Add("FifoTopic", "true");
-            snsAttrs.Add("ContentBasedDeduplication", "true");
+            var attributes = snsAttrs is null
+                ? new Dictionary<string, string>()
+                : new Dictionary<string, string>(snsAttrs);
+
+            attributes["FifoTopic"] = "true";
+            attributes["ContentBasedDeduplication"] = "true";
 
             var response = SimpleNotificationService.CreateTopicAsync(new CreateTopicRequest
             {
                 Name = topicName,
-                Attributes = snsAttrs
+                Attributes = attributes
             }).Result;
 
             Environment.SetEnvironmentVariable(topicArnEnvVarName, response.TopicArn);

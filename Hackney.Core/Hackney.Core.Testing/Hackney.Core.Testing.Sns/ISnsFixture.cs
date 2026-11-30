@@ -41,8 +41,8 @@ namespace Hackney.Core.Testing.Sns
         /// <typeparam name="T">The type used for the event payload</typeparam>
         /// <param name="topicName">The topic name required</param>
         /// <param name="topicArnEnvVarName">The name of the environment variable against which the created topic arn will be set.</param>
-        /// <param name="snsAttrs">(Optional) List of additional attributes to use in the topic creation.</param>
+        /// <param name="snsAttrs">(Optional) Additional attributes to use in the topic creation. Copied; the caller's dictionary is not mutated.</param>
         /// <returns>Task</returns>
-        void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, Dictionary<string, string> snsAttrs = null) where T : class;
+        void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string> snsAttrs = null) where T : class;
     }
 }
