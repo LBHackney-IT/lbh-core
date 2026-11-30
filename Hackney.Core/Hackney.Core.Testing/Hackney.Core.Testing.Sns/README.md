@@ -35,7 +35,7 @@ Typical use of factories only sets the env var and does not register SQS itself.
 
 Topic names passed to `CreateSnsTopic` should end with `.fifo` (the fixture also sets FIFO topic attributes).
 
-Calling `ConfigureSnsFixture()` registers `ISnsFixture` → `SnsFixture` and `ISnsEventVerifier` → `SnsEventVerifier` as singletons (`TryAdd`, so a second call does not duplicate them).
+Calling `ConfigureSnsFixture()` registers `ISnsFixture` → `SnsFixture` as a singleton (`TryAdd`, so a second call does not duplicate it). Topic verifiers are **not** registered in DI — `CreateSnsTopic` creates them, and tests obtain them via `GetSnsEventVerifier` / `GetSnsEventVerifier(topicName)`.
 
 This package is built with **nullable reference types** enabled. Non-NRT consumers do not need to change anything; null arguments still fail at runtime via argument checks. NRT-enabled consumers should treat nullable returns as such — especially `GetSnsEventVerifier()` / `GetSnsEventVerifier(topicName)` (`ISnsEventVerifier?`) and `LastException` (`Exception?`).
 

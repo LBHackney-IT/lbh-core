@@ -22,7 +22,7 @@ public class ServiceCollectionExtensionsTests
     }
 
     [Fact]
-    public void ConfigureSnsFixture_GivenEmptyServiceCollection_RegistersSingletonFixtureAndVerifier()
+    public void ConfigureSnsFixture_GivenEmptyServiceCollection_RegistersSingletonFixture()
     {
         // arrange
         var services = new ServiceCollection();
@@ -35,16 +35,15 @@ public class ServiceCollectionExtensionsTests
         fixtureRegistration.Lifetime.Should().Be(ServiceLifetime.Singleton);
         fixtureRegistration.ImplementationType.Should().Be(typeof(SnsFixture));
 
-        var verifierRegistration = services.Single(x => x.ServiceType == typeof(ISnsEventVerifier));
-        verifierRegistration.Lifetime.Should().Be(ServiceLifetime.Singleton);
-        verifierRegistration.ImplementationType.Should().Be(typeof(SnsEventVerifier));
+        // Verifiers are created by CreateSnsTopic, not by DI.
+        services.Any(x => x.ServiceType == typeof(ISnsEventVerifier)).Should().BeFalse();
     }
 
     [Fact]
-    public void ConfigureSnsFixture_GivenCalledTwice_RegistersEachServiceOnlyOnce()
+    public void ConfigureSnsFixture_GivenCalledTwice_RegistersFixtureOnlyOnce()
     {
         // arrange
-        // TryAdd must keep a second call from duplicating singletons (e.g. factory + Startup both wire it).
+        // TryAdd must keep a second call from duplicating the singleton (e.g. factory + Startup both wire it).
         var services = new ServiceCollection();
 
         // act
@@ -53,7 +52,6 @@ public class ServiceCollectionExtensionsTests
 
         // assert
         services.Count(x => x.ServiceType == typeof(ISnsFixture)).Should().Be(1);
-        services.Count(x => x.ServiceType == typeof(ISnsEventVerifier)).Should().Be(1);
     }
 
     [Fact]

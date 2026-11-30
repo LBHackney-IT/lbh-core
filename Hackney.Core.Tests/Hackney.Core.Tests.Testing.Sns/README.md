@@ -10,7 +10,7 @@ These are mocked unit tests; they do not require Localstack or a real SNS/SQS en
 
 A successful package build only proves types still compile. It does not prove that:
 
-- `ConfigureSnsFixture` still registers the expected singletons
+- `ConfigureSnsFixture` still registers the expected `ISnsFixture` singleton (verifiers are fixture-created, not DI-registered)
 - `CreateSnsTopic` still creates FIFO topics, copies caller attributes, sets the ARN env var, and registers a topic-scoped verifier with a unique queue
 - Multi-topic lookup still requires a topic name, and parameterless get still fails when more than one topic is registered
 - `SnsEventVerifier` still creates/subscribes a queue, verifies SNS envelopes, and tears down on dispose
@@ -22,10 +22,10 @@ Regressions of that kind still compile, then break consumer test hosts first. Th
 
 | Class | What the tests protect |
 |---|---|
-| `ServiceCollectionExtensions` | `ConfigureSnsFixture`: null guard, singleton `ISnsFixture` / `ISnsEventVerifier` registration, idempotent `TryAdd`, fluent return, resolve with injected SNS + SQS |
+| `ServiceCollectionExtensions` | `ConfigureSnsFixture`: null guard, singleton `ISnsFixture` only (no `ISnsEventVerifier` DI registration), idempotent `TryAdd`, fluent return, resolve with injected SNS + SQS |
 | `SnsFixture` | Constructor (null SNS, Localstack URL required when SQS omitted, injected clients exposed); `CreateSnsTopic` (arg guards, FIFO attrs, env ARN, attribute copy, null attrs, unique queues, dispose previous verifier on same-topic recreate); `GetSnsEventVerifier` (none / one / many / by name / null-empty name); purge and `Dispose` / `DisposeAsync` |
-| `SnsEventVerifier` | Constructor guards and FIFO queue + subscribe setup; `VerifySnsEventRaised` (null verify fn, no messages, match, verify throw, empty body); purge; `Dispose` / `DisposeAsync` idempotence |
-| `ISnsFixture` / `ISnsEventVerifier` | Interfaces only; covered through DI resolution and concrete behaviour |
+| `SnsEventVerifier` | Constructed directly in unit tests (or via fixture `CreateSnsTopic`); constructor guards and FIFO queue + subscribe setup; `VerifySnsEventRaised` (null verify fn, no messages, match, verify throw, empty body); purge; `Dispose` / `DisposeAsync` idempotence |
+| `ISnsFixture` / `ISnsEventVerifier` | Interfaces only; fixture covered via DI resolution; verifier covered via concrete behaviour |
 
 ## Run the tests
 
