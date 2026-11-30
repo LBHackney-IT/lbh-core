@@ -107,12 +107,18 @@ public sealed class SnsFixture(
     /// <summary>
     /// Creates the required Sns topic in the configured Sns instance. 
     /// Also creates an <see cref="SnsEventVerifier"/> for the topic.
+    /// If a verifier already exists for <paramref name="topicName"/>, it is disposed first
+    /// (unsubscribe, delete topic, delete queue) so Localstack resources are not leaked.
     /// </summary>
     /// <exception cref="ArgumentException">If the topicName or topicArnEnvVarName are not provided</exception>
     public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class
     {
         ArgumentException.ThrowIfNullOrEmpty(topicName);
         ArgumentException.ThrowIfNullOrEmpty(topicArnEnvVarName);
+
+        // Tear down any previous verifier for this topic before recreating AWS resources.
+        if (_snsVerifiersByTopic.Remove(topicName, out var existingVerifier))
+            existingVerifier.Dispose();
 
         Dictionary<string, string> attributes = snsAttrs is null ? [] : new(snsAttrs);
 

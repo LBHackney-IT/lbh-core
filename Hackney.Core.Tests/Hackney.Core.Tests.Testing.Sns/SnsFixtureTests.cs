@@ -381,14 +381,16 @@ public class SnsFixtureTests
     }
 
     [Fact]
-    public void CreateSnsTopic_GivenSameTopicTwice_OverwritesVerifierForThatTopic()
+    public void CreateSnsTopic_GivenSameTopicTwice_DisposesPreviousVerifierAndRegistersReplacement()
     {
         // arrange
         const string topicName = "topic.fifo";
         const string topicArn = "arn:aws:sns:eu-west-2:123:topic.fifo";
+        const string queueUrl = "http://localhost/q";
+        const string subscriptionArn = "arn:sub";
 
         SetupCreateTopicCapture(topicArn);
-        SetupVerifierConstruction(topicArn, "http://localhost/q", "arn:sub");
+        SetupVerifierConstruction(topicArn, queueUrl, subscriptionArn);
 
         // first verifier instance created
         _fixture.CreateSnsTopic<TestEvent>(topicName, "TOPIC_ARN");
@@ -402,9 +404,13 @@ public class SnsFixtureTests
         // assert
         first.Should().NotBeNull();
         second.Should().NotBeNull();
-
         second.Should().NotBeSameAs(first);
         _fixture.GetSnsEventVerifier().Should().BeSameAs(second);
+
+        // Previous verifier must be torn down so the old subscription/topic/queue are not leaked.
+        _mockSns.Verify(x => x.UnsubscribeAsync(subscriptionArn, It.IsAny<CancellationToken>()), Times.Once);
+        _mockSns.Verify(x => x.DeleteTopicAsync(topicArn, It.IsAny<CancellationToken>()), Times.Once);
+        _mockSqs.Verify(x => x.DeleteQueueAsync(queueUrl, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
