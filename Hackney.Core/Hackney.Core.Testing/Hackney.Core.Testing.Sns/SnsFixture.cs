@@ -8,27 +8,24 @@ namespace Hackney.Core.Testing.Sns;
 /// Sns fixture class to be used to set up a local Sns instance for use in tests where a 
 /// "real" instance is required.
 /// </summary>
-public sealed class SnsFixture : ISnsFixture
+public sealed class SnsFixture(IAmazonSimpleNotificationService simpleNotificationService) : ISnsFixture
 {
     /// <summary>
     /// An IAmazonSimpleNotificationService reference
     /// </summary>
-    public IAmazonSimpleNotificationService SimpleNotificationService { get; }
+    public IAmazonSimpleNotificationService SimpleNotificationService { get; } =
+        simpleNotificationService ?? throw new ArgumentNullException(nameof(simpleNotificationService));
 
     /// <summary>
     /// An IAmazonSQS reference
     /// </summary>
-    public IAmazonSQS AmazonSQS { get; }
+    public IAmazonSQS AmazonSQS { get; } = CreateAmazonSqsClient();
 
-    private readonly Dictionary<string, ISnsEventVerifier> _snsVerifiersByTopic;
+    private readonly Dictionary<string, ISnsEventVerifier> _snsVerifiersByTopic = new(StringComparer.Ordinal);
     private bool _disposed;
 
-    public SnsFixture(IAmazonSimpleNotificationService simpleNotificationService)
+    private static AmazonSQSClient CreateAmazonSqsClient()
     {
-        ArgumentNullException.ThrowIfNull(simpleNotificationService);
-
-        SimpleNotificationService = simpleNotificationService;
-
         var localstackUrl = Environment.GetEnvironmentVariable("Localstack_SnsServiceUrl");
         if (string.IsNullOrEmpty(localstackUrl))
         {
@@ -36,9 +33,7 @@ public sealed class SnsFixture : ISnsFixture
                 "Environment variable Localstack_SnsServiceUrl must be set so the fixture can create an SQS client for event verification.");
         }
 
-        AmazonSQS = new AmazonSQSClient(new AmazonSQSConfig { ServiceURL = localstackUrl });
-
-        _snsVerifiersByTopic = new(StringComparer.Ordinal);
+        return new AmazonSQSClient(new AmazonSQSConfig { ServiceURL = localstackUrl });
     }
 
     /// <summary>
