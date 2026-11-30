@@ -29,14 +29,14 @@ namespace Hackney.Core.Testing.Sns
         /// Thrown when more than one topic has been created — pass the topic name to
         /// <see cref="GetSnsEventVerifier(string)"/> instead.
         /// </exception>
-        ISnsEventVerifier GetSnsEventVerifier();
+        ISnsEventVerifier? GetSnsEventVerifier();
 
         /// <summary>
         /// Retrieves the <see cref="ISnsEventVerifier"/> for the specified topic name.
         /// </summary>
         /// <param name="topicName">The topic name passed to <see cref="CreateSnsTopic{T}"/></param>
         /// <returns>The verifier, or <c>null</c> if no verifier was registered for that topic.</returns>
-        ISnsEventVerifier GetSnsEventVerifier(string topicName);
+        ISnsEventVerifier? GetSnsEventVerifier(string topicName);
 
         /// <summary>
         /// Purges all messages from every queue used in each SnsEventVerifier.
@@ -53,6 +53,6 @@ namespace Hackney.Core.Testing.Sns
         /// <param name="topicArnEnvVarName">The name of the environment variable against which the created topic arn will be set.</param>
         /// <param name="snsAttrs">(Optional) Additional attributes to use in the topic creation. Copied; the caller's dictionary is not mutated.</param>
         /// <returns>Task</returns>
-        void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string> snsAttrs = null) where T : class;
+        void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class;
     }
 }

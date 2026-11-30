@@ -30,6 +30,8 @@ Publishing in the app under test usually still comes from [`Hackney.Core.Sns`](.
 
 Calling `ConfigureSnsFixture()` registers `ISnsFixture` → `SnsFixture` as a singleton.
 
+This package is built with **nullable reference types** enabled. Non-NRT consumers do not need to change anything; null arguments still fail at runtime via argument checks. NRT-enabled consumers should treat nullable returns as such — especially `GetSnsEventVerifier()` / `GetSnsEventVerifier(topicName)` (`ISnsEventVerifier?`) and `LastException` (`Exception?`).
+
 ## Configuring the Sns fixture
 
 The fixture is created by the mock application factory on the xunit collection (not the other way around). Call `CreateSnsTopic` once per topic the code under test publishes to. Each call:
@@ -297,8 +299,8 @@ public async Task ThenTheThingCreatedEventIsRaised(ISnsFixture snsFixture)
 
 | Lookup | When to use |
 | :----- | :---------- |
-| `GetSnsEventVerifier()` | Exactly one topic was created. Returns `null` if none; throws `InvalidOperationException` if more than one (cannot infer which verifier). |
-| `GetSnsEventVerifier(topicName)` | Multiple topics, or you want an explicit topic. Returns `null` if that topic was not registered. |
+| `GetSnsEventVerifier()` | Exactly one topic was created. Returns `null` if none; throws `InvalidOperationException` if more than one (cannot infer which verifier). Annotated as `ISnsEventVerifier?`. |
+| `GetSnsEventVerifier(topicName)` | Multiple topics, or you want an explicit topic. Returns `null` if that topic was not registered. Annotated as `ISnsEventVerifier?`. |
 
 ## ISnsFixture
 
@@ -328,7 +330,7 @@ One instance per topic. On construction it creates a temporary FIFO SQS queue un
 
 | Property | Description |
 | :------- | :---------- |
-| `LastException` | Last failure from `VerifySnsEventRaised` (e.g. no messages, or the verify action threw). |
+| `LastException` | Last failure from `VerifySnsEventRaised` (e.g. no messages, or the verify action threw). Annotated as `Exception?`. |
 
 #### Methods
 

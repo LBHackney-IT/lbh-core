@@ -17,20 +17,29 @@ namespace Hackney.Core.Testing.Sns
         /// <summary>
         /// An IAmazonSimpleNotificationService reference
         /// </summary>
-        public IAmazonSimpleNotificationService SimpleNotificationService { get; private set; }
+        public IAmazonSimpleNotificationService SimpleNotificationService { get; }
 
         /// <summary>
         /// An IAmazonSQS reference
         /// </summary>
-        public IAmazonSQS AmazonSQS { get; private set; }
+        public IAmazonSQS AmazonSQS { get; }
 
         private readonly Dictionary<string, ISnsEventVerifier> _snsVerifiersByTopic;
         private bool _disposed;
 
         public SnsFixture(IAmazonSimpleNotificationService simpleNotificationService)
         {
+            ArgumentNullException.ThrowIfNull(simpleNotificationService);
+
             SimpleNotificationService = simpleNotificationService;
+
             var localstackUrl = Environment.GetEnvironmentVariable("Localstack_SnsServiceUrl");
+            if (string.IsNullOrEmpty(localstackUrl))
+            {
+                throw new InvalidOperationException(
+                    "Environment variable Localstack_SnsServiceUrl must be set so the fixture can create an SQS client for event verification.");
+            }
+
             AmazonSQS = new AmazonSQSClient(new AmazonSQSConfig() { ServiceURL = localstackUrl });
 
             _snsVerifiersByTopic = new Dictionary<string, ISnsEventVerifier>(StringComparer.Ordinal);
@@ -68,7 +77,7 @@ namespace Hackney.Core.Testing.Sns
         /// <exception cref="InvalidOperationException">
         /// Thrown when more than one topic has been created — the verifier cannot be inferred.
         /// </exception>
-        public ISnsEventVerifier GetSnsEventVerifier()
+        public ISnsEventVerifier? GetSnsEventVerifier()
         {
             if (_snsVerifiersByTopic.Count == 0)
                 return null;
@@ -87,7 +96,7 @@ namespace Hackney.Core.Testing.Sns
         /// <summary>
         /// Retrieves the <see cref="ISnsEventVerifier"/> for the specified topic name.
         /// </summary>
-        public ISnsEventVerifier GetSnsEventVerifier(string topicName)
+        public ISnsEventVerifier? GetSnsEventVerifier(string topicName)
         {
             if (string.IsNullOrEmpty(topicName))
                 throw new ArgumentNullException(nameof(topicName));
@@ -108,8 +117,8 @@ namespace Hackney.Core.Testing.Sns
         /// Creates the required Sns topic in the configured Sns instance. 
         /// Also creates an <see cref="SnsEventVerifier"/> for the topic.
         /// </summary>
-        /// <exception cref="System.ArgumentNullException">If the topicName or topicArnEnvVarName are not provided</exception>
-        public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string> snsAttrs = null) where T : class
+        /// <exception cref="ArgumentNullException">If the topicName or topicArnEnvVarName are not provided</exception>
+        public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class
         {
             if (string.IsNullOrEmpty(topicName)) throw new ArgumentNullException(nameof(topicName));
             if (string.IsNullOrEmpty(topicArnEnvVarName)) throw new ArgumentNullException(nameof(topicArnEnvVarName));
@@ -127,12 +136,15 @@ namespace Hackney.Core.Testing.Sns
                 Attributes = attributes
             }).Result;
 
-            Environment.SetEnvironmentVariable(topicArnEnvVarName, response.TopicArn);
+            var topicArn = response.TopicArn
+                ?? throw new InvalidOperationException($"CreateTopicAsync did not return a TopicArn for '{topicName}'.");
+
+            Environment.SetEnvironmentVariable(topicArnEnvVarName, topicArn);
 
             _snsVerifiersByTopic[topicName] = new SnsEventVerifier(
                 AmazonSQS,
                 SimpleNotificationService,
-                response.TopicArn,
+                topicArn,
                 QueueNameForTopic(topicName));
         }
 
