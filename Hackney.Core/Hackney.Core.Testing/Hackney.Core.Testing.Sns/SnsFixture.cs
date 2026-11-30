@@ -8,7 +8,9 @@ namespace Hackney.Core.Testing.Sns;
 /// Sns fixture class to be used to set up a local Sns instance for use in tests where a 
 /// "real" instance is required.
 /// </summary>
-public sealed class SnsFixture(IAmazonSimpleNotificationService simpleNotificationService) : ISnsFixture
+public sealed class SnsFixture(
+    IAmazonSimpleNotificationService simpleNotificationService,
+    IAmazonSQS? amazonSqs = null) : ISnsFixture
 {
     /// <summary>
     /// An IAmazonSimpleNotificationService reference
@@ -17,9 +19,10 @@ public sealed class SnsFixture(IAmazonSimpleNotificationService simpleNotificati
         simpleNotificationService ?? throw new ArgumentNullException(nameof(simpleNotificationService));
 
     /// <summary>
-    /// An IAmazonSQS reference
+    /// An IAmazonSQS reference.
+    /// When not supplied, created from the <c>Localstack_SnsServiceUrl</c> environment variable.
     /// </summary>
-    public IAmazonSQS AmazonSQS { get; } = CreateAmazonSqsClient();
+    public IAmazonSQS AmazonSQS { get; } = amazonSqs ?? CreateAmazonSqsClient();
 
     private readonly Dictionary<string, ISnsEventVerifier> _snsVerifiersByTopic = new(StringComparer.Ordinal);
     private bool _disposed;
