@@ -13,6 +13,7 @@
   </PropertyGroup>
 
   <PropertyGroup Label="Compilation">
+    <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <WarningsAsErrors>Nullable</WarningsAsErrors>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
