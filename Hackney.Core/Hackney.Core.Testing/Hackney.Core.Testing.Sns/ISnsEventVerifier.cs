@@ -1,30 +1,41 @@
 ﻿namespace Hackney.Core.Testing.Sns;
 
 /// <summary>
-/// Sns event verifier interface to be used to verify that an expected event is raised against the specified topic.
+/// Verifies that an expected event was raised against a specific SNS topic by reading a temporary subscribed SQS queue.
 /// </summary>
+/// <remarks>
+/// Created per topic by <see cref="ISnsFixture.CreateSnsTopicAsync{T}"/> / <see cref="ISnsFixture.CreateSnsTopic{T}"/> —
+/// not registered in DI. Obtain via <see cref="ISnsFixture.GetSnsEventVerifier()"/> or
+/// <see cref="ISnsFixture.GetSnsEventVerifier(string)"/>.
+/// <para>
+/// <see cref="IDisposable.Dispose"/> and <see cref="IAsyncDisposable.DisposeAsync"/> unsubscribe, delete the topic,
+/// and delete the temporary queue. Prefer <see cref="IAsyncDisposable.DisposeAsync"/> when the caller can await.
+/// </para>
+/// </remarks>
 public interface ISnsEventVerifier : IAsyncDisposable, IDisposable
 {
     /// <summary>
-    /// The last exception encountered whilst processing <see cref="ISnsEventVerifier.VerifySnsEventRaised{T}(Action{T})"/>
+    /// The last exception encountered whilst processing <see cref="VerifySnsEventRaised{T}"/>,
+    /// or <c>null</c> if the last successful verification did not record one.
     /// </summary>
     Exception? LastException { get; }
 
     /// <summary>
-    /// Verifies that the an expected event has been raised to the topic associated with this verifier.
+    /// Verifies that an expected event has been raised to the topic associated with this verifier.
     /// </summary>
     /// <typeparam name="T">The event class used to create the event.</typeparam>
-    /// <param name="verifyFunction">A function that will receive a copy of each event raised.
-    /// This function should attempt to verify that the contents of the message match what is expected.
-    /// Throw an exception should then contents not match.
+    /// <param name="verifyFunction">
+    /// Receives each deserialized event. Throw if the contents do not match what is expected.
     /// </param>
-    /// <returns>true if a message in the temporary queue satisfies the verification function.
-    /// false if no message in the temporary queue satisfies the verification function.</returns>
+    /// <returns>
+    /// <c>true</c> if a message in the temporary queue satisfies <paramref name="verifyFunction"/>;
+    /// otherwise <c>false</c>.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="verifyFunction"/> is null.</exception>
     Task<bool> VerifySnsEventRaised<T>(Action<T> verifyFunction) where T : class;
 
     /// <summary>
-    /// Purges all message from the temporary queue created for this verifier.
+    /// Purges all messages from the temporary queue created for this verifier.
     /// </summary>
-    /// <returns>Task</returns>
     Task PurgeQueueMessages();
 }

@@ -4,24 +4,20 @@ using Amazon.SQS;
 
 namespace Hackney.Core.Testing.Sns;
 
-/// <summary>
-/// Sns fixture class to be used to set up a local Sns instance for use in tests where a 
-/// "real" instance is required.
-/// </summary>
+/// <inheritdoc />
+/// <param name="simpleNotificationService">SNS client used for topic operations.</param>
+/// <param name="amazonSqs">
+/// Optional SQS client for verifier queues. When null, created from <c>Localstack_SnsServiceUrl</c>.
+/// </param>
 public sealed class SnsFixture(
     IAmazonSimpleNotificationService simpleNotificationService,
     IAmazonSQS? amazonSqs = null) : ISnsFixture
 {
-    /// <summary>
-    /// An IAmazonSimpleNotificationService reference
-    /// </summary>
+    /// <inheritdoc />
     public IAmazonSimpleNotificationService SimpleNotificationService { get; } =
         simpleNotificationService ?? throw new ArgumentNullException(nameof(simpleNotificationService));
 
-    /// <summary>
-    /// An IAmazonSQS reference.
-    /// When not supplied, created from the <c>Localstack_SnsServiceUrl</c> environment variable.
-    /// </summary>
+    /// <inheritdoc />
     public IAmazonSQS AmazonSQS { get; } = amazonSqs ?? CreateAmazonSqsClient();
 
     private readonly Dictionary<string, ISnsEventVerifier> _snsVerifiersByTopic = new(StringComparer.Ordinal);
@@ -39,19 +35,14 @@ public sealed class SnsFixture(
         return new AmazonSQSClient(new AmazonSQSConfig { ServiceURL = localstackUrl });
     }
 
-    /// <summary>
-    /// Disposes all registered <see cref="ISnsEventVerifier"/> instances.
-    /// Prefer <see cref="DisposeAsync"/> when the caller can await; this sync path waits for the same cleanup.
-    /// </summary>
+    /// <inheritdoc cref="IDisposable.Dispose" />
     public void Dispose()
     {
         DisposeAsync().AsTask().GetAwaiter().GetResult();
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// Disposes all registered <see cref="ISnsEventVerifier"/> instances and awaits teardown.
-    /// </summary>
+    /// <inheritdoc cref="IAsyncDisposable.DisposeAsync" />
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
@@ -65,12 +56,7 @@ public sealed class SnsFixture(
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// Retrieves the only registered <see cref="ISnsEventVerifier"/>.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when more than one topic has been created — the verifier cannot be inferred.
-    /// </exception>
+    /// <inheritdoc />
     public ISnsEventVerifier? GetSnsEventVerifier()
     {
         return _snsVerifiersByTopic.Count switch
@@ -84,9 +70,7 @@ public sealed class SnsFixture(
         };
     }
 
-    /// <summary>
-    /// Retrieves the <see cref="ISnsEventVerifier"/> for the specified topic name.
-    /// </summary>
+    /// <inheritdoc />
     public ISnsEventVerifier? GetSnsEventVerifier(string topicName)
     {
         ArgumentException.ThrowIfNullOrEmpty(topicName);
@@ -94,38 +78,22 @@ public sealed class SnsFixture(
         return _snsVerifiersByTopic.TryGetValue(topicName, out var verifier) ? verifier : null;
     }
 
-    /// <summary>
-    /// Purges all messages from every queue used in each SnsEventVerifier.
-    /// Prefer <see cref="PurgeAllQueueMessagesAsync"/> when the caller can await; this sync path waits for the same work.
-    /// </summary>
+    /// <inheritdoc />
     public void PurgeAllQueueMessages() =>
         PurgeAllQueueMessagesAsync().ConfigureAwait(false).GetAwaiter().GetResult();
 
-    /// <summary>
-    /// Purges all messages from every queue used in each SnsEventVerifier.
-    /// </summary>
+    /// <inheritdoc />
     public async Task PurgeAllQueueMessagesAsync()
     {
         foreach (var verifier in _snsVerifiersByTopic.Values)
             await verifier.PurgeQueueMessages().ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Creates the required Sns topic in the configured Sns instance. 
-    /// Also creates an <see cref="SnsEventVerifier"/> for the topic.
-    /// Prefer <see cref="CreateSnsTopicAsync{T}"/> when the caller can await; this sync path waits for the same work.
-    /// </summary>
-    /// <exception cref="ArgumentException">If the topicName or topicArnEnvVarName are not provided</exception>
+    /// <inheritdoc />
     public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class =>
         CreateSnsTopicAsync<T>(topicName, topicArnEnvVarName, snsAttrs).ConfigureAwait(false).GetAwaiter().GetResult();
 
-    /// <summary>
-    /// Creates the required Sns topic in the configured Sns instance. 
-    /// Also creates an <see cref="SnsEventVerifier"/> for the topic.
-    /// If a verifier already exists for <paramref name="topicName"/>, it is disposed first
-    /// (unsubscribe, delete topic, delete queue) so Localstack resources are not leaked.
-    /// </summary>
-    /// <exception cref="ArgumentException">If the topicName or topicArnEnvVarName are not provided</exception>
+    /// <inheritdoc />
     public async Task CreateSnsTopicAsync<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class
     {
         ArgumentException.ThrowIfNullOrEmpty(topicName);
@@ -159,9 +127,6 @@ public sealed class SnsFixture(
             QueueNameForTopic(topicName));
     }
 
-    /// <summary>
-    /// Builds a unique FIFO queue name per topic so multiple topics do not share one SQS queue.
-    /// </summary>
     private static string QueueNameForTopic(string topicName)
     {
         var baseName = topicName.EndsWith(".fifo", StringComparison.OrdinalIgnoreCase)

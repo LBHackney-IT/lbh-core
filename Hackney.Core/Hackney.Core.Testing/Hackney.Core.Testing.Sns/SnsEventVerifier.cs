@@ -6,9 +6,7 @@ using System.Text.Json.Serialization;
 
 namespace Hackney.Core.Testing.Sns;
 
-/// <summary>
-/// Sns event verifier class used to verify that an expected event is raised against the specified topic.
-/// </summary>
+/// <inheritdoc />
 public sealed class SnsEventVerifier : ISnsEventVerifier
 {
     private readonly JsonSerializerOptions _jsonOptions;
@@ -22,20 +20,17 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
     private readonly string _sqsQueueName;
     private bool _disposed;
 
-    /// <summary>
-    /// The last exception encountered whilst processing <see cref="ISnsEventVerifier.VerifySnsEventRaised{T}(Action{T})"/>
-    /// </summary>
+    /// <inheritdoc />
     public Exception? LastException { get; private set; }
 
     /// <summary>
-    /// Constructor
-    /// * Constructs a temporary queue to receive a copy of all events raised during a test.
-    /// * Configures a subscription to ensure events raised to the topic get set to the queue.
+    /// Creates a temporary FIFO SQS queue and subscribes it to <paramref name="topicArn"/> so tests can read published events.
+    /// Queue and subscribe setup currently uses sync-over-async AWS calls.
     /// </summary>
-    /// <param name="amazonSQS">The SQS client</param>
-    /// <param name="snsClient">The SNS client</param>
-    /// <param name="topicArn">The arn of the topic</param>
-    /// <param name="sqsQueueName">FIFO queue name unique to this topic (must end with .fifo)</param>
+    /// <param name="amazonSQS">The SQS client.</param>
+    /// <param name="snsClient">The SNS client.</param>
+    /// <param name="topicArn">The topic ARN to subscribe to.</param>
+    /// <param name="sqsQueueName">FIFO queue name unique to this topic (must end with <c>.fifo</c>).</param>
     public SnsEventVerifier(
         IAmazonSQS amazonSQS,
         IAmazonSimpleNotificationService snsClient,
@@ -82,19 +77,14 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
         return options;
     }
 
-    /// <summary>
-    /// Unsubscribes, deletes the topic, and deletes the temporary queue.
-    /// Prefer <see cref="DisposeAsync"/> when the caller can await; this sync path waits for the same cleanup.
-    /// </summary>
+    /// <inheritdoc cref="IDisposable.Dispose" />
     public void Dispose()
     {
         DisposeAsync().AsTask().GetAwaiter().GetResult();
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// Unsubscribes, deletes the topic, and deletes the temporary queue.
-    /// </summary>
+    /// <inheritdoc cref="IAsyncDisposable.DisposeAsync" />
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
@@ -108,10 +98,7 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// Purges all message from the temporary queue created for this verifier.
-    /// </summary>
-    /// <returns>Task</returns>
+    /// <inheritdoc />
     public async Task PurgeQueueMessages()
     {
         var request = new PurgeQueueRequest
@@ -121,16 +108,7 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
         await _amazonSQS.PurgeQueueAsync(request).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// Verifies that the an expected event has been raised.
-    /// </summary>
-    /// <typeparam name="T">The event class used to create the event.</typeparam>
-    /// <param name="verifyFunction">A function that will receive a copy of each event raised.
-    /// This function should attempt to verify that the contents of the message match what is expected.
-    /// Throw an exception should then contents not match.
-    /// </param>
-    /// <returns>true if a message in the temporary queue satisfies the verification function.
-    /// false if no message in the temporary queue satisfies the verification function.</returns>
+    /// <inheritdoc />
     public async Task<bool> VerifySnsEventRaised<T>(Action<T> verifyFunction) where T : class
     {
         ArgumentNullException.ThrowIfNull(verifyFunction);
@@ -159,8 +137,7 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types")]
     private bool IsExpectedMessage<T>(Message msg, Action<T> verifyFunction) where T : class
     {
-        // Here we are assuming the message is not in raw format
-        // (which is the case when using SubscribeQueueAsync() in the constructor above)
+        // SNS→SQS subscription via SubscribeQueueAsync delivers a non-raw SNS envelope.
         if (string.IsNullOrEmpty(msg.Body))
         {
             LastException = new InvalidOperationException("SQS message body was null or empty.");
