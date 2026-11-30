@@ -234,6 +234,37 @@ public class SnsFixtureTests
     }
 
     [Fact]
+    public async Task CreateSnsTopicAsync_GivenValidTopic_CreatesFifoTopicSetsEnvAndRegistersVerifier()
+    {
+        // arrange
+        const string topicName = "person-created.fifo";
+        const string topicArn = "arn:aws:sns:eu-west-2:123:person-created.fifo";
+        const string envVar = "PERSON_SNS_TOPIC_ARN_ASYNC";
+        const string queueUrl = "http://localhost/queue/test-messages-person-created.fifo";
+
+        SetupCreateTopicCapture(topicArn);
+        SetupVerifierConstruction(topicArn, queueUrl, "arn:aws:sns:eu-west-2:123:sub-async");
+        Environment.SetEnvironmentVariable(envVar, null);
+
+        // act
+        await _fixture.CreateSnsTopicAsync<TestEvent>(topicName, envVar);
+
+        // assert
+        Environment.GetEnvironmentVariable(envVar).Should().Be(topicArn);
+        _fixture.GetSnsEventVerifier(topicName).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task CreateSnsTopicAsync_GivenNullTopicName_ThrowsArgumentException()
+    {
+        // arrange
+        Func<Task> act = async () => await _fixture.CreateSnsTopicAsync<TestEvent>(null!, "TOPIC_ARN");
+
+        // act + assert
+        await act.Should().ThrowAsync<ArgumentException>().Where(ex => ex.ParamName == "topicName");
+    }
+
+    [Fact]
     public void CreateSnsTopic_GivenCallerAttributes_CopiesThemWithoutMutatingCallerDictionary()
     {
         // arrange
@@ -452,6 +483,26 @@ public class SnsFixtureTests
             Times.Once);
         _mockSqs.Verify(
             x => x.PurgeQueueAsync(It.Is<PurgeQueueRequest>(r => r.QueueUrl == "http://localhost/q2"), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task PurgeAllQueueMessagesAsync_GivenRegisteredTopics_PurgesEachVerifierQueue()
+    {
+        // arrange
+        const string topicArn = "arn:aws:sns:eu-west-2:123:topic.fifo";
+        const string queueUrl = "http://localhost/q";
+        SetupCreateTopicCapture(topicArn);
+        SetupVerifierConstruction(topicArn, queueUrl, "arn:sub");
+
+        await _fixture.CreateSnsTopicAsync<TestEvent>("topic.fifo", "TOPIC_ARN");
+
+        // act
+        await _fixture.PurgeAllQueueMessagesAsync();
+
+        // assert
+        _mockSqs.Verify(
+            x => x.PurgeQueueAsync(It.Is<PurgeQueueRequest>(r => r.QueueUrl == queueUrl), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 

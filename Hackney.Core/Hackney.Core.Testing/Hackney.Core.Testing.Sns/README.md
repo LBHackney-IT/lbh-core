@@ -46,7 +46,7 @@ The fixture is created by the mock application factory on the xunit collection (
 1. Creates the SNS topic and stores its ARN in the given environment variable
 2. Registers a topic-scoped `ISnsEventVerifier` with its **own** temporary SQS queue (`test-messages-{topicBase}.fifo`)
 
-Dispose the fixture when the factory is disposed so topics, subscriptions, and queues are torn down. Prefer `DisposeAsync` when the caller can await; sync `Dispose()` still waits for the same cleanup.
+Dispose the fixture when the factory is disposed so topics, subscriptions, and queues are torn down. Prefer `DisposeAsync` when the caller can await; sync `Dispose()` still waits for the same cleanup. Prefer `CreateSnsTopicAsync` / `PurgeAllQueueMessagesAsync` when the caller can await; the sync methods wait for the same work.
 
 ### Api projects
 
@@ -324,9 +324,9 @@ Injected into the mock application factory; used by tests to create topics and o
 
 | Method | Description |
 | :----- | :---------- |
-| `CreateSnsTopic<T>(topicName, topicArnEnvVarName, snsAttrs = null)` | Creates a FIFO topic, sets `topicArnEnvVarName` to the ARN, and registers a verifier. Optional `snsAttrs` is an `IReadOnlyDictionary<string, string>` that is **copied** (the caller’s map is not mutated); FIFO attributes are then applied. Calling again with the same `topicName` disposes the previous verifier before recreating. |
+| `CreateSnsTopicAsync<T>` / `CreateSnsTopic<T>` | Creates a FIFO topic, sets `topicArnEnvVarName` to the ARN, and registers a verifier. Optional `snsAttrs` is an `IReadOnlyDictionary<string, string>` that is **copied** (the caller’s map is not mutated); FIFO attributes are then applied. Calling again with the same `topicName` disposes the previous verifier before recreating. Prefer async when the caller can await. |
 | `GetSnsEventVerifier()` / `GetSnsEventVerifier(topicName)` | Resolves the topic’s verifier — see [Verifying events](#Verifying-events). |
-| `PurgeAllQueueMessages` | Purges every registered verifier’s temporary queue and waits for each purge to finish (use between tests). |
+| `PurgeAllQueueMessagesAsync` / `PurgeAllQueueMessages` | Purges every registered verifier’s temporary queue (use between tests). Prefer async when the caller can await. |
 | `Dispose` / `DisposeAsync` | Unsubscribes, deletes topics, and deletes temporary queues for all registered verifiers. Prefer async when the caller can await. |
 
 ## ISnsEventVerifier

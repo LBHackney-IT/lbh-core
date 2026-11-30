@@ -96,13 +96,28 @@ public sealed class SnsFixture(
 
     /// <summary>
     /// Purges all messages from every queue used in each SnsEventVerifier.
-    /// Waits for each purge to complete (same sync-over-async pattern as <see cref="Dispose"/>).
+    /// Prefer <see cref="PurgeAllQueueMessagesAsync"/> when the caller can await; this sync path waits for the same work.
     /// </summary>
-    public void PurgeAllQueueMessages()
+    public void PurgeAllQueueMessages() =>
+        PurgeAllQueueMessagesAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Purges all messages from every queue used in each SnsEventVerifier.
+    /// </summary>
+    public async Task PurgeAllQueueMessagesAsync()
     {
         foreach (var verifier in _snsVerifiersByTopic.Values)
-            verifier.PurgeQueueMessages().ConfigureAwait(false).GetAwaiter().GetResult();
+            await verifier.PurgeQueueMessages().ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Creates the required Sns topic in the configured Sns instance. 
+    /// Also creates an <see cref="SnsEventVerifier"/> for the topic.
+    /// Prefer <see cref="CreateSnsTopicAsync{T}"/> when the caller can await; this sync path waits for the same work.
+    /// </summary>
+    /// <exception cref="ArgumentException">If the topicName or topicArnEnvVarName are not provided</exception>
+    public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class =>
+        CreateSnsTopicAsync<T>(topicName, topicArnEnvVarName, snsAttrs).ConfigureAwait(false).GetAwaiter().GetResult();
 
     /// <summary>
     /// Creates the required Sns topic in the configured Sns instance. 
@@ -111,31 +126,32 @@ public sealed class SnsFixture(
     /// (unsubscribe, delete topic, delete queue) so Localstack resources are not leaked.
     /// </summary>
     /// <exception cref="ArgumentException">If the topicName or topicArnEnvVarName are not provided</exception>
-    public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class
+    public async Task CreateSnsTopicAsync<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class
     {
         ArgumentException.ThrowIfNullOrEmpty(topicName);
         ArgumentException.ThrowIfNullOrEmpty(topicArnEnvVarName);
 
         // Tear down any previous verifier for this topic before recreating AWS resources.
         if (_snsVerifiersByTopic.Remove(topicName, out var existingVerifier))
-            existingVerifier.Dispose();
+            await existingVerifier.DisposeAsync().ConfigureAwait(false);
 
         Dictionary<string, string> attributes = snsAttrs is null ? [] : new(snsAttrs);
 
         attributes["FifoTopic"] = "true";
         attributes["ContentBasedDeduplication"] = "true";
 
-        var response = SimpleNotificationService.CreateTopicAsync(new CreateTopicRequest
+        var response = await SimpleNotificationService.CreateTopicAsync(new CreateTopicRequest
         {
             Name = topicName,
             Attributes = attributes
-        }).GetAwaiter().GetResult();
+        }).ConfigureAwait(false);
 
         var topicArn = response.TopicArn
             ?? throw new InvalidOperationException($"CreateTopicAsync did not return a TopicArn for '{topicName}'.");
 
         Environment.SetEnvironmentVariable(topicArnEnvVarName, topicArn);
 
+        // Verifier construction still performs sync-over-async AWS setup (queue + subscribe).
         _snsVerifiersByTopic[topicName] = new SnsEventVerifier(
             AmazonSQS,
             SimpleNotificationService,
