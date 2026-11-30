@@ -75,18 +75,15 @@ public sealed class SnsFixture : ISnsFixture
     /// </exception>
     public ISnsEventVerifier? GetSnsEventVerifier()
     {
-        if (_snsVerifiersByTopic.Count == 0)
-            return null;
-
-        if (_snsVerifiersByTopic.Count > 1)
+        return _snsVerifiersByTopic.Count switch
         {
-            var topicNames = string.Join(", ", _snsVerifiersByTopic.Keys.OrderBy(x => x, StringComparer.Ordinal));
-            throw new InvalidOperationException(
+            0 => null,
+            1 => _snsVerifiersByTopic.Values.First(),
+            _ => throw new InvalidOperationException(
                 "Cannot infer which SnsEventVerifier to return because multiple topics are registered: " +
-                $"({topicNames}). Call GetSnsEventVerifier(topicName) with the topic name used in CreateSnsTopic.");
-        }
-
-        return _snsVerifiersByTopic.Values.First();
+                $"({string.Join(", ", _snsVerifiersByTopic.Keys.OrderBy(x => x, StringComparer.Ordinal))}). " +
+                "Call GetSnsEventVerifier(topicName) with the topic name used in CreateSnsTopic.")
+        };
     }
 
     /// <summary>
@@ -94,8 +91,7 @@ public sealed class SnsFixture : ISnsFixture
     /// </summary>
     public ISnsEventVerifier? GetSnsEventVerifier(string topicName)
     {
-        if (string.IsNullOrEmpty(topicName))
-            throw new ArgumentNullException(nameof(topicName));
+        ArgumentException.ThrowIfNullOrEmpty(topicName);
 
         return _snsVerifiersByTopic.TryGetValue(topicName, out var verifier) ? verifier : null;
     }
@@ -113,11 +109,11 @@ public sealed class SnsFixture : ISnsFixture
     /// Creates the required Sns topic in the configured Sns instance. 
     /// Also creates an <see cref="SnsEventVerifier"/> for the topic.
     /// </summary>
-    /// <exception cref="ArgumentNullException">If the topicName or topicArnEnvVarName are not provided</exception>
+    /// <exception cref="ArgumentException">If the topicName or topicArnEnvVarName are not provided</exception>
     public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class
     {
-        if (string.IsNullOrEmpty(topicName)) throw new ArgumentNullException(nameof(topicName));
-        if (string.IsNullOrEmpty(topicArnEnvVarName)) throw new ArgumentNullException(nameof(topicArnEnvVarName));
+        ArgumentException.ThrowIfNullOrEmpty(topicName);
+        ArgumentException.ThrowIfNullOrEmpty(topicArnEnvVarName);
 
         Dictionary<string, string> attributes = snsAttrs is null ? [] : new(snsAttrs);
 

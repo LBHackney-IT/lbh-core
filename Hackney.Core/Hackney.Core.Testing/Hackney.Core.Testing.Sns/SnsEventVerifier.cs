@@ -44,9 +44,8 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
     {
         ArgumentNullException.ThrowIfNull(amazonSQS);
         ArgumentNullException.ThrowIfNull(snsClient);
-
-        if (string.IsNullOrEmpty(topicArn)) throw new ArgumentNullException(nameof(topicArn));
-        if (string.IsNullOrEmpty(sqsQueueName)) throw new ArgumentNullException(nameof(sqsQueueName));
+        ArgumentException.ThrowIfNullOrEmpty(topicArn);
+        ArgumentException.ThrowIfNullOrEmpty(sqsQueueName);
 
         _amazonSQS = amazonSQS;
         _snsClient = snsClient;
