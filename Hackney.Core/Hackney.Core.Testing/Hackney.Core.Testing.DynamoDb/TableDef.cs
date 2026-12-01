@@ -1,6 +1,5 @@
 ﻿using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.Model;
-using System.Collections.Generic;
 
 namespace Hackney.Core.Testing.DynamoDb;
 
@@ -10,11 +9,21 @@ namespace Hackney.Core.Testing.DynamoDb;
 /// </summary>
 public class TableDef
 {
-    public string Name { get; set; }
-    public string KeyName { get; set; }
-    public ScalarAttributeType KeyType { get; set; }
-    public string RangeKeyName { get; set; }
-    public ScalarAttributeType RangeKeyType { get; set; }
+    /// <summary>Table name (required when passed to <see cref="IDynamoDbFixture.EnsureTablesExist"/>).</summary>
+    public string Name { get; set; } = null!;
+
+    /// <summary>Partition key attribute name (required).</summary>
+    public string KeyName { get; set; } = null!;
+
+    /// <summary>Partition key attribute type (required).</summary>
+    public ScalarAttributeType KeyType { get; set; } = null!;
+
+    /// <summary>Optional sort key attribute name.</summary>
+    public string? RangeKeyName { get; set; }
+
+    /// <summary>Sort key attribute type; required when <see cref="RangeKeyName"/> is set.</summary>
+    public ScalarAttributeType? RangeKeyType { get; set; }
+
     public List<LocalSecondaryIndex> LocalSecondaryIndexes { get; } = [];
     public List<GlobalSecondaryIndex> GlobalSecondaryIndexes { get; } = [];
 }

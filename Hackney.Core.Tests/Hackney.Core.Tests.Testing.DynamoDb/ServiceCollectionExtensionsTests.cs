@@ -16,7 +16,8 @@ public class ServiceCollectionExtensionsTests
     public void ConfigureDynamoDbFixture_GivenNullServices_ThrowsArgumentNullException()
     {
         // arrange
-        IServiceCollection services = null;
+        // Non-NRT consumers can pass null; runtime must still reject it.
+        IServiceCollection services = null!;
 
         // act
         Action act = () => services.ConfigureDynamoDbFixture();

@@ -35,7 +35,7 @@ public class DynamoDbFixtureTests
 
     private sealed class CreateTableRequestCaptor
     {
-        public CreateTableRequest Request { get; set; }
+        public CreateTableRequest? Request { get; set; }
     }
 
     [Fact]
@@ -51,6 +51,130 @@ public class DynamoDbFixtureTests
         // assert
         client.Should().BeSameAs(_mockDynamoDb.Object);
         context.Should().BeSameAs(_mockContext.Object);
+    }
+
+    [Fact]
+    public void Constructor_GivenNullDynamoDbContext_ThrowsArgumentNullException()
+    {
+        // arrange
+        Action act = () => _ = new DynamoDbFixture(null!, _mockDynamoDb.Object);
+
+        // act, assert
+        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == "dynamoDbContext");
+    }
+
+    [Fact]
+    public void Constructor_GivenNullDynamoDb_ThrowsArgumentNullException()
+    {
+        // arrange
+        Action act = () => _ = new DynamoDbFixture(_mockContext.Object, null!);
+
+        // act, assert
+        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == "dynamoDb");
+    }
+
+    [Fact]
+    public void EnsureTablesExist_GivenNullTables_ThrowsArgumentNullException()
+    {
+        // arrange
+        Action act = () => _dynamoDbFixture.EnsureTablesExist(null!);
+
+        // act, assert
+        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == "tables");
+    }
+
+    [Fact]
+    public void EnsureTablesExist_GivenNullTableEntry_ThrowsArgumentNullException()
+    {
+        // arrange
+        Action act = () => _dynamoDbFixture.EnsureTablesExist([null!]);
+
+        // act, assert
+        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == "table");
+    }
+
+    [Fact]
+    public void EnsureTablesExist_GivenEmptyTableName_ThrowsArgumentException()
+    {
+        // arrange
+        Action act = () => _dynamoDbFixture.EnsureTablesExist(
+        [
+            new TableDef
+            {
+                Name = "",
+                KeyName = "id",
+                KeyType = ScalarAttributeType.S
+            }
+        ]);
+
+        // act, assert
+        act.Should().Throw<ArgumentException>().Where(ex => ex.ParamName == nameof(TableDef.Name));
+    }
+
+    [Fact]
+    public void EnsureTablesExist_GivenEmptyKeyName_ThrowsArgumentException()
+    {
+        // arrange
+        Action act = () => _dynamoDbFixture.EnsureTablesExist(
+        [
+            new TableDef
+            {
+                Name = "Things",
+                KeyName = "",
+                KeyType = ScalarAttributeType.S
+            }
+        ]);
+
+        // act, assert
+        act.Should().Throw<ArgumentException>().Where(ex => ex.ParamName == nameof(TableDef.KeyName));
+    }
+
+    [Fact]
+    public void EnsureTablesExist_GivenNullKeyType_ThrowsArgumentNullException()
+    {
+        // arrange
+        Action act = () => _dynamoDbFixture.EnsureTablesExist(
+        [
+            new TableDef
+            {
+                Name = "Things",
+                KeyName = "id",
+                KeyType = null!
+            }
+        ]);
+
+        // act, assert
+        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == nameof(TableDef.KeyType));
+    }
+
+    [Fact]
+    public void EnsureTablesExist_GivenRangeKeyNameWithoutRangeKeyType_ThrowsArgumentNullException()
+    {
+        // arrange
+        Action act = () => _dynamoDbFixture.EnsureTablesExist(
+        [
+            new TableDef
+            {
+                Name = "Notes",
+                KeyName = "targetId",
+                KeyType = ScalarAttributeType.S,
+                RangeKeyName = "id",
+                RangeKeyType = null
+            }
+        ]);
+
+        // act, assert
+        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == nameof(TableDef.RangeKeyType));
+    }
+
+    [Fact]
+    public async Task SaveEntityAsync_GivenNullEntity_ThrowsArgumentNullException()
+    {
+        // arrange
+        Func<Task> act = async () => await _dynamoDbFixture.SaveEntityAsync<TestEntity>(null!);
+
+        // act, assert
+        await act.Should().ThrowAsync<ArgumentNullException>().Where(ex => ex.ParamName == "entity");
     }
 
     [Fact]
@@ -73,8 +197,8 @@ public class DynamoDbFixtureTests
         ]);
 
         // assert
-        var captured = capturer.Request;
-        captured.Should().NotBeNull();
+        capturer.Request.Should().NotBeNull();
+        var captured = capturer.Request!;
         captured.TableName.Should().Be("Things");
         captured.KeySchema.Should().BeEquivalentTo(
         [
@@ -115,7 +239,8 @@ public class DynamoDbFixtureTests
         ]);
 
         // assert
-        var captured = capturer.Request;
+        capturer.Request.Should().NotBeNull();
+        var captured = capturer.Request!;
         captured.KeySchema.Should().BeEquivalentTo(
         [
             new KeySchemaElement("targetId", KeyType.HASH),
@@ -163,7 +288,8 @@ public class DynamoDbFixtureTests
         ]);
 
         // assert
-        var captured = capturer.Request;
+        capturer.Request.Should().NotBeNull();
+        var captured = capturer.Request!;
         captured.LocalSecondaryIndexes.Should().ContainSingle()
             .Which.IndexName.Should().Be("NotesByCreated");
 
@@ -204,7 +330,8 @@ public class DynamoDbFixtureTests
         ]);
 
         // assert
-        var captured = capturer.Request;
+        capturer.Request.Should().NotBeNull();
+        var captured = capturer.Request!;
         captured.GlobalSecondaryIndexes.Should().ContainSingle()
             .Which.IndexName.Should().Be("ByStatus");
 
@@ -458,6 +585,6 @@ public class DynamoDbFixtureTests
 
     private sealed class TestEntity
     {
-        public string Id { get; set; }
+        public string Id { get; set; } = "";
     }
 }

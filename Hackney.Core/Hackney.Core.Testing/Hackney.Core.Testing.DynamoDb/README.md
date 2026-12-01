@@ -35,6 +35,8 @@ configures the fixture when xunit creates it.
 
 Calling `ConfigureDynamoDbFixture()` registers `IDynamoDbFixture` → `DynamoDbFixture` as a singleton in the DI container.
 
+This package is built with **nullable reference types** enabled. Non-NRT consumers do not need to change anything; null or empty arguments still fail at runtime via argument checks (`ConfigureDynamoDbFixture`, fixture constructor, `EnsureTablesExist`, `SaveEntityAsync`). NRT-enabled consumers should treat optional `TableDef` members as such — especially `RangeKeyName` / `RangeKeyType` (`string?` / `ScalarAttributeType?`).
+
 ### Api projects
 
 #### 1. Create / modify the mock web application factory
