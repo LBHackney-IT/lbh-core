@@ -181,13 +181,13 @@ public class SnsEventVerifierTests
     }
 
     [Fact]
-    public async Task VerifySnsEventRaised_GivenNullVerifyFunction_ThrowsArgumentNullException()
+    public async Task TryVerifySnsEventPublished_GivenNullVerifyFunction_ThrowsArgumentNullException()
     {
         // arrange
         var verifier = await CreateVerifierAsync();
 
         // act
-        Func<Task> act = async () => await verifier.VerifySnsEventRaised<TestEvent>(null!);
+        Func<Task> act = async () => await verifier.TryVerifySnsEventPublished<TestEvent>(null!);
 
         // assert
         await act.Should().ThrowAsync<ArgumentNullException>()
@@ -195,7 +195,7 @@ public class SnsEventVerifierTests
     }
 
     [Fact]
-    public async Task VerifySnsEventRaised_GivenNoMessages_ReturnsFalseAndSetsLastException()
+    public async Task TryVerifySnsEventPublished_GivenNoMessages_ReturnsFalseAndSetsLastException()
     {
         // arrange
         var verifier = await CreateVerifierAsync();
@@ -204,7 +204,7 @@ public class SnsEventVerifierTests
             .ReturnsAsync(new ReceiveMessageResponse { Messages = [] });
 
         // act
-        var found = await verifier.VerifySnsEventRaised<TestEvent>(_ => { });
+        var found = await verifier.TryVerifySnsEventPublished<TestEvent>(_ => { });
 
         // assert
         found.Should().BeFalse();
@@ -213,7 +213,7 @@ public class SnsEventVerifierTests
     }
 
     [Fact]
-    public async Task VerifySnsEventRaised_GivenMatchingMessage_ReturnsTrue()
+    public async Task TryVerifySnsEventPublished_GivenMatchingMessage_ReturnsTrue()
     {
         // arrange
         var verifier = await CreateVerifierAsync();
@@ -227,7 +227,7 @@ public class SnsEventVerifierTests
             });
 
         // act
-        var found = await verifier.VerifySnsEventRaised<TestEvent>(evt =>
+        var found = await verifier.TryVerifySnsEventPublished<TestEvent>(evt =>
         {
             evt.Id.Should().Be("1");
             evt.Name.Should().Be("created");
@@ -239,7 +239,7 @@ public class SnsEventVerifierTests
     }
 
     [Fact]
-    public async Task VerifySnsEventRaised_GivenVerifyFunctionThrows_ReturnsFalseAndCapturesException()
+    public async Task TryVerifySnsEventPublished_GivenVerifyFunctionThrows_ReturnsFalseAndCapturesException()
     {
         // arrange
         var verifier = await CreateVerifierAsync();
@@ -253,7 +253,7 @@ public class SnsEventVerifierTests
             });
 
         // act
-        var found = await verifier.VerifySnsEventRaised<TestEvent>(_ =>
+        var found = await verifier.TryVerifySnsEventPublished<TestEvent>(_ =>
             throw new InvalidOperationException("payload mismatch"));
 
         // assert
@@ -263,7 +263,7 @@ public class SnsEventVerifierTests
     }
 
     [Fact]
-    public async Task VerifySnsEventRaised_GivenEmptyMessageBody_ReturnsFalseAndSetsLastException()
+    public async Task TryVerifySnsEventPublished_GivenEmptyMessageBody_ReturnsFalseAndSetsLastException()
     {
         // arrange
         var verifier = await CreateVerifierAsync();
@@ -275,12 +275,76 @@ public class SnsEventVerifierTests
             });
 
         // act
-        var found = await verifier.VerifySnsEventRaised<TestEvent>(_ => { });
+        var found = await verifier.TryVerifySnsEventPublished<TestEvent>(_ => { });
 
         // assert
         found.Should().BeFalse();
         verifier.LastException.Should().BeOfType<InvalidOperationException>()
             .Which.Message.Should().Contain("body");
+    }
+
+    [Fact]
+    public async Task AssertSnsEventPublished_GivenMatchingMessage_Completes()
+    {
+        // arrange
+        var verifier = await CreateVerifierAsync();
+        var body = SnsEnvelope(new TestEvent { Id = "1", Name = "created" });
+        _mockSqs
+            .Setup(x => x.ReceiveMessageAsync(It.IsAny<ReceiveMessageRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiveMessageResponse
+            {
+                Messages = [new Message { Body = body }]
+            });
+
+        // act
+        Func<Task> act = async () => await verifier.AssertSnsEventPublished<TestEvent>(evt =>
+        {
+            evt.Id.Should().Be("1");
+            evt.Name.Should().Be("created");
+        });
+
+        // assert
+        await act.Should().NotThrowAsync();
+        verifier.LastException.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task AssertSnsEventPublished_GivenNoMessages_ThrowsLastException()
+    {
+        // arrange
+        var verifier = await CreateVerifierAsync();
+        _mockSqs
+            .Setup(x => x.ReceiveMessageAsync(It.IsAny<ReceiveMessageRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiveMessageResponse { Messages = [] });
+
+        // act
+        Func<Task> act = async () => await verifier.AssertSnsEventPublished<TestEvent>(_ => { });
+
+        // assert
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*No SQS messages*");
+    }
+
+    [Fact]
+    public async Task AssertSnsEventPublished_GivenVerifyFunctionThrows_RethrowsCapturedException()
+    {
+        // arrange
+        var verifier = await CreateVerifierAsync();
+        var body = SnsEnvelope(new TestEvent { Id = "1", Name = "created" });
+        _mockSqs
+            .Setup(x => x.ReceiveMessageAsync(It.IsAny<ReceiveMessageRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ReceiveMessageResponse
+            {
+                Messages = [new Message { Body = body }]
+            });
+
+        // act
+        Func<Task> act = async () => await verifier.AssertSnsEventPublished<TestEvent>(_ =>
+            throw new InvalidOperationException("payload mismatch"));
+
+        // assert
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("payload mismatch");
     }
 
     [Fact]

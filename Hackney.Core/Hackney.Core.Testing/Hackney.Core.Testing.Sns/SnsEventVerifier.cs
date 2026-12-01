@@ -131,7 +131,7 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
     }
 
     /// <inheritdoc />
-    public async Task<bool> VerifySnsEventRaised<T>(Action<T> verifyFunction) where T : class
+    public async Task<bool> TryVerifySnsEventPublished<T>(Action<T> verifyFunction) where T : class
     {
         ArgumentNullException.ThrowIfNull(verifyFunction);
 
@@ -154,6 +154,15 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
         }
 
         return eventFound;
+    }
+
+    /// <inheritdoc />
+    public async Task AssertSnsEventPublished<T>(Action<T> verifyFunction) where T : class
+    {
+        if (await TryVerifySnsEventPublished(verifyFunction).ConfigureAwait(false))
+            return;
+
+        throw LastException ?? new InvalidOperationException("SNS event verification failed.");
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1031:Do not catch general exception types")]

@@ -60,14 +60,28 @@ fixture.Dispose();
 await fixture.DisposeAsync();
 ```
 
-### `ISnsEventVerifier.LastException`
+### `ISnsEventVerifier.VerifySnsEventRaised` → `TryVerifySnsEventPublished` / `AssertSnsEventPublished`
 
-Type is `Exception?`. Null-check before throw (same pattern as before under NRT).
+`VerifySnsEventRaised` is renamed to `TryVerifySnsEventPublished` (`Task<bool>` + `LastException`).  
+`AssertSnsEventPublished` is new: same check, but throws on failure so you drop the bool/`LastException` boilerplate.
 
 ```csharp
-if (!ok && verifier.LastException is not null)
+Action<EntityEventSns> match = actual => { /* assert payload */ };
+
+// v1 — soft bool, then fail the test yourself
+var ok = await verifier.VerifySnsEventRaised(match);
+if (!ok && verifier.LastException != null)
     throw verifier.LastException;
+
+// v2 — same soft bool (e.g. assert event was *not* published)
+var published = await verifier.TryVerifySnsEventPublished(match);
+published.Should().BeFalse();
+
+// v2 — usual “must have been published” path (replaces v1 bool + throw)
+await verifier.AssertSnsEventPublished(match);
 ```
+
+`LastException` is now `Exception?` (null-check under NRT).
 
 ### `SnsEventVerifier` construction
 

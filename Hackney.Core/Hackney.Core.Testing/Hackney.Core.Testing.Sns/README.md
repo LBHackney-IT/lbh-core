@@ -300,10 +300,13 @@ public async Task ThenTheThingCreatedEventIsRaised(ISnsFixture snsFixture)
     // Several topics registered: pass the same name used in CreateSnsTopic.
     // var snsVerifier = snsFixture.GetSnsEventVerifier("things.fifo");
 
-    // Poll the topic's temporary queue until a message matches verifyFunc (or none do).
-    var isValid = await snsVerifier.VerifySnsEventRaised(verifyFunc);
-    if (!isValid && snsVerifier.LastException != null)
-        throw snsVerifier.LastException;
+    // Prefer AssertSnsEventPublished — throws LastException (or a fallback) when no message matches.
+    await snsVerifier.AssertSnsEventPublished(verifyFunc);
+
+    // Or the bool form if you need custom handling:
+    // var isValid = await snsVerifier.TryVerifySnsEventPublished(verifyFunc);
+    // if (!isValid && snsVerifier.LastException is not null)
+    //     throw snsVerifier.LastException;
 }
 ```
 
@@ -346,13 +349,14 @@ If you need a verifier without the fixture (advanced / unit tests), use `SnsEven
 
 | Property | Description |
 | :------- | :---------- |
-| `LastException` | Last failure from `VerifySnsEventRaised` (e.g. no messages, or the verify action threw). Annotated as `Exception?`. |
+| `LastException` | Last failure from `TryVerifySnsEventPublished` (e.g. no messages, or the verify action threw). Annotated as `Exception?`. |
 
 #### Methods / factories
 
 | Member | Description |
 | :----- | :---------- |
 | `CreateAsync` (static on `SnsEventVerifier`) | Async factory: creates the temporary queue, subscribes it, returns a ready verifier. |
-| `VerifySnsEventRaised<T>` | Receives messages from the temporary queue and runs the verify action against each until one succeeds. |
+| `AssertSnsEventPublished<T>` | Same receive/verify loop as `TryVerifySnsEventPublished`, but throws on failure (uses `LastException`). Prefer this in tests. |
+| `TryVerifySnsEventPublished<T>` | Receives messages from the temporary queue and runs the verify action against each until one succeeds; returns `bool` and sets `LastException` on failure. |
 | `PurgeQueueMessages` | Purges this verifier’s temporary queue. |
 | `Dispose` / `DisposeAsync` | Unsubscribes, deletes the topic, and deletes the temporary queue. Prefer async when the caller can await. |
