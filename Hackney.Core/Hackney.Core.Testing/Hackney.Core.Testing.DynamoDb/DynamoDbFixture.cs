@@ -68,43 +68,7 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
 
             try
             {
-                var keySchema = new List<KeySchemaElement> { new(table.KeyName, KeyType.HASH) };
-                var attributes = new List<AttributeDefinition> { new(table.KeyName, table.KeyType) };
-                if (!string.IsNullOrEmpty(table.RangeKeyName))
-                {
-                    var rangeKeyType = table.RangeKeyType;
-                    ArgumentNullException.ThrowIfNull(rangeKeyType, nameof(TableDef.RangeKeyType));
-
-                    keySchema.Add(new KeySchemaElement(table.RangeKeyName, KeyType.RANGE));
-                    attributes.Add(new AttributeDefinition(table.RangeKeyName, rangeKeyType));
-                }
-
-                foreach (var localIndex in table.LocalSecondaryIndexes)
-                {
-                    ArgumentNullException.ThrowIfNull(localIndex);
-                    var indexRangeKey = localIndex.KeySchema.FirstOrDefault(y => y.KeyType == KeyType.RANGE);
-                    if (indexRangeKey is not null && attributes.All(x => x.AttributeName != indexRangeKey.AttributeName))
-                        attributes.Add(new AttributeDefinition(indexRangeKey.AttributeName, ScalarAttributeType.S)); // Assume a string for now.
-                }
-
-                foreach (var globalIndex in table.GlobalSecondaryIndexes)
-                {
-                    ArgumentNullException.ThrowIfNull(globalIndex);
-                    foreach (var key in globalIndex.KeySchema)
-                    {
-                        if (attributes.All(x => x.AttributeName != key.AttributeName))
-                            attributes.Add(new AttributeDefinition(key.AttributeName, ScalarAttributeType.S)); // Assume a string for now.
-                    }
-                }
-
-                var request = new CreateTableRequest(table.Name,
-                    keySchema,
-                    attributes,
-                    new ProvisionedThroughput(3, 3))
-                {
-                    LocalSecondaryIndexes = table.LocalSecondaryIndexes,
-                    GlobalSecondaryIndexes = table.GlobalSecondaryIndexes
-                };
+                var request = BuildCreateTableRequest(table);
                 _ = DynamoDb.CreateTableAsync(request).GetAwaiter().GetResult();
             }
             catch (ResourceInUseException)
@@ -132,5 +96,68 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
                 Console.WriteLine($"Delete failed: {ex.Message}");
             }
         });
+    }
+
+    private static CreateTableRequest BuildCreateTableRequest(TableDef table)
+    {
+        var keySchema = new List<KeySchemaElement> { new(table.KeyName, KeyType.HASH) };
+        var attributes = new List<AttributeDefinition> { new(table.KeyName, table.KeyType) };
+        if (!string.IsNullOrEmpty(table.RangeKeyName))
+        {
+            var rangeKeyType = table.RangeKeyType;
+            ArgumentNullException.ThrowIfNull(rangeKeyType, nameof(TableDef.RangeKeyType));
+
+            keySchema.Add(new KeySchemaElement(table.RangeKeyName, KeyType.RANGE));
+            attributes.Add(new AttributeDefinition(table.RangeKeyName, rangeKeyType));
+        }
+
+        foreach (var localIndex in table.LocalSecondaryIndexes)
+        {
+            ArgumentNullException.ThrowIfNull(localIndex);
+            var indexRangeKey = localIndex.KeySchema.FirstOrDefault(y => y.KeyType == KeyType.RANGE);
+            if (indexRangeKey is not null)
+                AddAttributeIfMissing(attributes, indexRangeKey.AttributeName, table);
+        }
+
+        foreach (var globalIndex in table.GlobalSecondaryIndexes)
+        {
+            ArgumentNullException.ThrowIfNull(globalIndex);
+            foreach (var key in globalIndex.KeySchema)
+                AddAttributeIfMissing(attributes, key.AttributeName, table);
+        }
+
+        return new CreateTableRequest(table.Name,
+            keySchema,
+            attributes,
+            new ProvisionedThroughput(3, 3))
+        {
+            LocalSecondaryIndexes = table.LocalSecondaryIndexes,
+            GlobalSecondaryIndexes = table.GlobalSecondaryIndexes
+        };
+    }
+
+    private static void AddAttributeIfMissing(
+        List<AttributeDefinition> attributes,
+        string attributeName,
+        TableDef table)
+    {
+        // CreateTable requires an AttributeDefinition for every key attribute named in KeySchema
+        // (table keys and index keys). Table PK/SK are already added above — skip duplicates.
+        if (attributes.Any(x => x.AttributeName == attributeName))
+            return;
+
+        attributes.Add(new AttributeDefinition(attributeName, ResolveIndexAttributeType(table, attributeName)));
+    }
+
+    private static ScalarAttributeType ResolveIndexAttributeType(TableDef table, string attributeName)
+    {
+        if (table.AttributeTypes.TryGetValue(attributeName, out var attributeType))
+        {
+            ArgumentNullException.ThrowIfNull(attributeType, nameof(TableDef.AttributeTypes));
+            return attributeType;
+        }
+
+        // Backward-compatible default when the consumer omits AttributeTypes (string keys).
+        return ScalarAttributeType.S;
     }
 }

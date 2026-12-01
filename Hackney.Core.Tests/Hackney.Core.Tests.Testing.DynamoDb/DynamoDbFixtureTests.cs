@@ -259,7 +259,7 @@ public class DynamoDbFixtureTests
     {
         // arrange
         // LSI range keys are often not table keys; the fixture must add a missing attribute
-        // definition (currently always as string / S) so CreateTable succeeds.
+        // definition (defaults to S when AttributeTypes omits the name) so CreateTable succeeds.
         var capturer = SetupCreateTableCapture();
 
         var localIndex = new LocalSecondaryIndex
@@ -302,7 +302,7 @@ public class DynamoDbFixtureTests
     {
         // arrange
         // GSI keys are separate from the table key; missing attribute definitions must be added
-        // (currently always as string / S).
+        // (defaults to S when AttributeTypes omits the name).
         var capturer = SetupCreateTableCapture();
 
         var globalIndex = new GlobalSecondaryIndex
@@ -340,6 +340,43 @@ public class DynamoDbFixtureTests
 
         captured.AttributeDefinitions.Should().ContainEquivalentOf(
             new AttributeDefinition("createdAt", ScalarAttributeType.S));
+    }
+
+    [Fact]
+    public void EnsureTablesExist_GivenAttributeTypesForIndexKeys_UsesDeclaredScalarTypes()
+    {
+        // arrange
+        // Non-string GSI/LSI keys must be declared in AttributeTypes or Local would create the wrong type.
+        var capturer = SetupCreateTableCapture();
+
+        var globalIndex = new GlobalSecondaryIndex
+        {
+            IndexName = "ByCreated",
+            KeySchema =
+            [
+                new KeySchemaElement("createdAt", KeyType.HASH)
+            ],
+            Projection = new Projection { ProjectionType = ProjectionType.ALL },
+            ProvisionedThroughput = new ProvisionedThroughput(3, 3)
+        };
+
+        // act
+        _dynamoDbFixture.EnsureTablesExist(
+        [
+            new TableDef
+            {
+                Name = "Things",
+                KeyName = "id",
+                KeyType = ScalarAttributeType.S,
+                AttributeTypes = { ["createdAt"] = ScalarAttributeType.N },
+                GlobalSecondaryIndexes = { globalIndex }
+            }
+        ]);
+
+        // assert
+        capturer.Request.Should().NotBeNull();
+        capturer.Request!.AttributeDefinitions.Should().ContainEquivalentOf(
+            new AttributeDefinition("createdAt", ScalarAttributeType.N));
     }
 
     [Fact]

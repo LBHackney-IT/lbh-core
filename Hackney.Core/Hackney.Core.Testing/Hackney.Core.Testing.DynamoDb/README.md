@@ -256,6 +256,7 @@ Each definition should match how the table is created by the project's terraform
 | `KeyType`                | Partition key `ScalarAttributeType` (e.g. `S`, `N`).                                      |
 | `RangeKeyName`           | Optional sort (RANGE) key attribute name. Leave null/empty for partition-key-only tables. |
 | `RangeKeyType`           | Sort key `ScalarAttributeType` when `RangeKeyName` is set.                                |
+| `AttributeTypes`         | Optional map of attribute name → `ScalarAttributeType` for GSI/LSI keys that are not the table partition/sort key. If omitted for a missing index key, the fixture defaults to `S`. |
 | `LocalSecondaryIndexes`  | Get-only list of `LocalSecondaryIndex` definitions (mutate via `.Add` or a nested collection initializer). |
 | `GlobalSecondaryIndexes` | Get-only list of `GlobalSecondaryIndex` definitions (mutate via `.Add` or a nested collection initializer). |
 
@@ -344,6 +345,34 @@ new TableDef
             KeySchema =
             {
                 new KeySchemaElement("status", KeyType.HASH)
+            },
+            Projection = new Projection { ProjectionType = ProjectionType.ALL },
+            ProvisionedThroughput = new ProvisionedThroughput(3, 3)
+        }
+    }
+}
+```
+
+When an index key is not a string (or you want to be explicit), declare it in `AttributeTypes`:
+
+```csharp
+new TableDef
+{
+    Name = "Things",
+    KeyName = "id",
+    KeyType = ScalarAttributeType.S,
+    AttributeTypes =
+    {
+        ["createdAt"] = ScalarAttributeType.N
+    },
+    GlobalSecondaryIndexes =
+    {
+        new GlobalSecondaryIndex
+        {
+            IndexName = "ByCreated",
+            KeySchema =
+            {
+                new KeySchemaElement("createdAt", KeyType.HASH)
             },
             Projection = new Projection { ProjectionType = ProjectionType.ALL },
             ProvisionedThroughput = new ProvisionedThroughput(3, 3)

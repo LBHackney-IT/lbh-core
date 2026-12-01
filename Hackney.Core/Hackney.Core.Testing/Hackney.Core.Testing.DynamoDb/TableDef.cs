@@ -24,6 +24,13 @@ public class TableDef
     /// <summary>Sort key attribute type; required when <see cref="RangeKeyName"/> is set.</summary>
     public ScalarAttributeType? RangeKeyType { get; set; }
 
+    /// <summary>
+    /// Attribute types for keys that are not the table partition/sort key (typically GSI/LSI key attributes).
+    /// When <see cref="IDynamoDbFixture.EnsureTablesExist"/> adds a missing index key attribute, it uses
+    /// the type from this map when present; otherwise it defaults to <see cref="ScalarAttributeType.S"/>.
+    /// </summary>
+    public Dictionary<string, ScalarAttributeType> AttributeTypes { get; } = new(StringComparer.Ordinal);
+
     public List<LocalSecondaryIndex> LocalSecondaryIndexes { get; } = [];
     public List<GlobalSecondaryIndex> GlobalSecondaryIndexes { get; } = [];
 }

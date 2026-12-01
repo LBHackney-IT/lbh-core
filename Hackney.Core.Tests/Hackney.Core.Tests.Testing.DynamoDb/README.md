@@ -11,7 +11,7 @@ These are mocked unit tests; they do not require a local DynamoDB instance.
 A successful package build only proves types still compile. It does not prove that:
 
 - `ConfigureDynamoDbFixture` still registers the expected singleton
-- `EnsureTablesExist` still builds the same table/key/index request shape and still treats “table already exists” as success
+- `EnsureTablesExist` still builds the same table/key/index request shape (including `AttributeTypes` for GSI/LSI keys) and still treats “table already exists” as success
 - `SaveEntityAsync` still seeds via the context and still registers dispose-time delete
 
 Regressions of that kind still compile, then break consumer test hosts first. These unit tests lock the public behavioural interface of the helper package so SDK and target-framework upgrades (for example DynamoDB AWS SDK v3 → v4, or .NET 10) cannot change that contract unnoticed.
@@ -21,8 +21,8 @@ Regressions of that kind still compile, then break consumer test hosts first. Th
 | Class | What the tests protect |
 |---|---|
 | `ServiceCollectionExtensions` | `ConfigureDynamoDbFixture`: null guard, singleton `IDynamoDbFixture` → `DynamoDbFixture` registration, idempotent `TryAdd`, fluent return, resolve with injected client/context |
-| `DynamoDbFixture` | Constructor (null guards + exposes `DynamoDb` / `DynamoDbContext`); `EnsureTablesExist` (null/empty table defs, hash/range keys, LSI/GSI attribute inference, multi-table, empty list, `ResourceInUseException` vs other errors); `SaveEntityAsync` (null entity) + per-instance dispose cleanup via `Dispose` / `DisposeAsync` (including conditional-check failures, double dispose, and isolation between fixture instances) |
-| `TableDef` | Not tested alone; exercised as the public input model to `EnsureTablesExist` |
+| `DynamoDbFixture` | Constructor (null guards + exposes `DynamoDb` / `DynamoDbContext`); `EnsureTablesExist` (null/empty table defs, hash/range keys, LSI/GSI attribute inference + `AttributeTypes`, multi-table, empty list, `ResourceInUseException` vs other errors); `SaveEntityAsync` (null entity) + per-instance dispose cleanup via `Dispose` / `DisposeAsync` (including conditional-check failures, double dispose, and isolation between fixture instances) |
+| `TableDef` | Exercised via `EnsureTablesExist`, including `AttributeTypes` for non-string GSI/LSI keys |
 | `IDynamoDbFixture` | Interface only; covered through DI resolution and `DynamoDbFixture` behaviour |
 
 ## Run the tests
