@@ -9,11 +9,14 @@ This package helps test services that publish to SNS. It provides:
 
 Publishing in the app under test usually still comes from [`Hackney.Core.Sns`](../../Hackney.Core.Sns/README.md) (`AddSnsGatewayAndClient` / `ISnsGateway`). This package is the test-side fixture around that setup.
 
+Upgrading from the previous major? See the [migration guide](MIGRATION.md).
+
 - [Prerequisites](#Prerequisites)
 - [Configuring the Sns fixture](#Configuring-the-Sns-fixture)
 - [Verifying events](#Verifying-events)
 - [ISnsFixture](#ISnsFixture)
 - [ISnsEventVerifier](#ISnsEventVerifier)
+- [Migration](MIGRATION.md)
 
 ## Prerequisites
 
