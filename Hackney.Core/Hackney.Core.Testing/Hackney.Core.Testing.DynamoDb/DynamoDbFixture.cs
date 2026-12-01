@@ -4,27 +4,26 @@ using Amazon.DynamoDBv2.Model;
 
 namespace Hackney.Core.Testing.DynamoDb;
 
-/// <summary>
-/// DynamoDb fixture class to be used to set up a local database instance for use in tests where a
-/// "real" instance is required.
-/// </summary>
+/// <inheritdoc />
 public sealed class DynamoDbFixture : IDynamoDbFixture
 {
-    /// <summary>
-    /// A IDynamoDBContext reference
-    /// </summary>
+    /// <inheritdoc />
     public IDynamoDBContext DynamoDbContext { get; }
 
-    /// <summary>
-    /// A IAmazonDynamoDB reference
-    /// </summary>
+    /// <inheritdoc />
     public IAmazonDynamoDB DynamoDb { get; }
 
     private readonly List<Func<Task>> _cleanup = [];
     private bool _disposed;
 
+    /// <summary>
+    /// Creates a fixture that uses the given context and client.
+    /// </summary>
     /// <param name="dynamoDbContext">DynamoDB context used for Save/Delete.</param>
     /// <param name="dynamoDb">Low-level DynamoDB client used for table create.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="dynamoDbContext"/> or <paramref name="dynamoDb"/> is null.
+    /// </exception>
     public DynamoDbFixture(IDynamoDBContext dynamoDbContext, IAmazonDynamoDB dynamoDb)
     {
         // Non-NRT consumers can still pass null; reject at the boundary.
@@ -34,19 +33,14 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
         DynamoDb = dynamoDb;
     }
 
-    /// <summary>
-    /// Deletes entities registered by <see cref="SaveEntityAsync{T}"/>.
-    /// Prefer <see cref="DisposeAsync"/> when the caller can await; this sync path waits for the same cleanup.
-    /// </summary>
+    /// <inheritdoc cref="IDisposable.Dispose" />
     public void Dispose()
     {
         DisposeAsync().AsTask().GetAwaiter().GetResult();
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// Deletes entities registered by <see cref="SaveEntityAsync{T}"/> and awaits those deletes.
-    /// </summary>
+    /// <inheritdoc cref="IAsyncDisposable.DisposeAsync" />
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
@@ -60,11 +54,7 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// Uses the configured DynamoDb instance to created the required table(s).
-    /// If the table already exists then the ResourceInUseException is *not* rethrown.
-    /// </summary>
-    /// <param name="tables">Table definitions to create</param>
+    /// <inheritdoc />
     public void EnsureTablesExist(IEnumerable<TableDef> tables)
     {
         ArgumentNullException.ThrowIfNull(tables);
@@ -124,13 +114,7 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
         }
     }
 
-    /// <summary>
-    /// Saves the supplied entity to the configured DynamoDb instance.
-    /// Also retains a reference to the saved entity and will remove it from the database automatically when the fixture is disposed.
-    /// </summary>
-    /// <typeparam name="T">The entity type</typeparam>
-    /// <param name="entity">The entity instance</param>
-    /// <returns>Task</returns>
+    /// <inheritdoc />
     public async Task SaveEntityAsync<T>(T entity) where T : class
     {
         ArgumentNullException.ThrowIfNull(entity);
