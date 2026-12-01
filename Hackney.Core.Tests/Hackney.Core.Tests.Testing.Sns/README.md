@@ -24,7 +24,7 @@ Regressions of that kind still compile, then break consumer test hosts first. Th
 |---|---|
 | `ServiceCollectionExtensions` | `ConfigureSnsFixture`: null guard, singleton `ISnsFixture` only (no `ISnsEventVerifier` DI registration), idempotent `TryAdd`, fluent return, resolve with injected SNS + SQS |
 | `SnsFixture` | Constructor (null SNS, Localstack URL required when SQS omitted, injected clients exposed); `CreateSnsTopic` / `CreateSnsTopicAsync` (arg guards, FIFO attrs, env ARN, attribute copy, null attrs, unique queues, dispose previous verifier on same-topic recreate); `GetSnsEventVerifier` (none / one / many / by name / null-empty name); `PurgeAllQueueMessages` / `PurgeAllQueueMessagesAsync` and `Dispose` / `DisposeAsync` |
-| `SnsEventVerifier` | Constructed directly in unit tests (or via fixture `CreateSnsTopic`); constructor guards and FIFO queue + subscribe setup; `VerifySnsEventRaised` (null verify fn, no messages, match, verify throw, empty body); purge; `Dispose` / `DisposeAsync` idempotence |
+| `SnsEventVerifier` | Prefer `CreateAsync` (sync ctor wraps it); ctor/`CreateAsync` guards and FIFO queue + subscribe setup; `VerifySnsEventRaised` (null verify fn, no messages, match, verify throw, empty body); purge; `Dispose` / `DisposeAsync` idempotence |
 | `ISnsFixture` / `ISnsEventVerifier` | Interfaces only; fixture covered via DI resolution; verifier covered via concrete behaviour |
 
 ## Run the tests

@@ -25,7 +25,7 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
 
     /// <summary>
     /// Creates a temporary FIFO SQS queue and subscribes it to <paramref name="topicArn"/> so tests can read published events.
-    /// Queue and subscribe setup currently uses sync-over-async AWS calls.
+    /// Prefer <see cref="CreateAsync"/> when the caller can await; this sync constructor waits for the same setup.
     /// </summary>
     /// <param name="amazonSQS">The SQS client.</param>
     /// <param name="snsClient">The SNS client.</param>
@@ -36,34 +36,83 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
         IAmazonSimpleNotificationService snsClient,
         string topicArn,
         string sqsQueueName = "test-messages.fifo")
+        : this(CreateStateAsync(amazonSQS, snsClient, topicArn, sqsQueueName)
+            .ConfigureAwait(false).GetAwaiter().GetResult())
+    {
+    }
+
+    private SnsEventVerifier(CreatedState state)
+    {
+        _amazonSQS = state.AmazonSQS;
+        _snsClient = state.SnsClient;
+        _topicArn = state.TopicArn;
+        _queueUrl = state.QueueUrl;
+        _subscriptionArn = state.SubscriptionArn;
+        _sqsQueueName = state.SqsQueueName;
+        _jsonOptions = state.JsonOptions;
+    }
+
+    /// <summary>
+    /// Creates a temporary FIFO SQS queue and subscribes it to <paramref name="topicArn"/> so tests can read published events.
+    /// </summary>
+    /// <param name="amazonSQS">The SQS client.</param>
+    /// <param name="snsClient">The SNS client.</param>
+    /// <param name="topicArn">The topic ARN to subscribe to.</param>
+    /// <param name="sqsQueueName">FIFO queue name unique to this topic (must end with <c>.fifo</c>).</param>
+    /// <param name="cancellationToken">Token used for the create-queue call.</param>
+    public static async Task<SnsEventVerifier> CreateAsync(
+        IAmazonSQS amazonSQS,
+        IAmazonSimpleNotificationService snsClient,
+        string topicArn,
+        string sqsQueueName = "test-messages.fifo",
+        CancellationToken cancellationToken = default)
+    {
+        var state = await CreateStateAsync(amazonSQS, snsClient, topicArn, sqsQueueName, cancellationToken)
+            .ConfigureAwait(false);
+        return new SnsEventVerifier(state);
+    }
+
+    private static async Task<CreatedState> CreateStateAsync(
+        IAmazonSQS amazonSQS,
+        IAmazonSimpleNotificationService snsClient,
+        string topicArn,
+        string sqsQueueName,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(amazonSQS);
         ArgumentNullException.ThrowIfNull(snsClient);
         ArgumentException.ThrowIfNullOrEmpty(topicArn);
         ArgumentException.ThrowIfNullOrEmpty(sqsQueueName);
 
-        _amazonSQS = amazonSQS;
-        _snsClient = snsClient;
-        _topicArn = topicArn;
-        _sqsQueueName = sqsQueueName;
-        _jsonOptions = CreateJsonOptions();
-
         var createQueueRequest = new CreateQueueRequest
         {
-            QueueName = _sqsQueueName,
+            QueueName = sqsQueueName,
             Attributes = new Dictionary<string, string>
             {
                 [QueueAttributeName.FifoQueue] = "true"
             }
         };
-        var queueResponse = _amazonSQS.CreateQueueAsync(createQueueRequest).GetAwaiter().GetResult();
 
-        _queueUrl = queueResponse.QueueUrl
-            ?? throw new InvalidOperationException($"CreateQueueAsync did not return a QueueUrl for '{_sqsQueueName}'.");
+        var queueResponse = await amazonSQS
+            .CreateQueueAsync(createQueueRequest, cancellationToken)
+            .ConfigureAwait(false);
 
-        _subscriptionArn = _snsClient.SubscribeQueueAsync(_topicArn, _amazonSQS, _queueUrl)
-                                    .GetAwaiter().GetResult()
-            ?? throw new InvalidOperationException($"SubscribeQueueAsync did not return a subscription ARN for topic '{_topicArn}'.");
+        var queueUrl = queueResponse.QueueUrl
+            ?? throw new InvalidOperationException($"CreateQueueAsync did not return a QueueUrl for '{sqsQueueName}'.");
+
+        var subscriptionArn = await snsClient
+            .SubscribeQueueAsync(topicArn, amazonSQS, queueUrl)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"SubscribeQueueAsync did not return a subscription ARN for topic '{topicArn}'.");
+
+        return new CreatedState(
+            amazonSQS,
+            snsClient,
+            topicArn,
+            queueUrl,
+            subscriptionArn,
+            sqsQueueName,
+            CreateJsonOptions());
     }
 
     private static JsonSerializerOptions CreateJsonOptions()
@@ -170,4 +219,13 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
             return false;
         }
     }
+
+    private sealed record CreatedState(
+        IAmazonSQS AmazonSQS,
+        IAmazonSimpleNotificationService SnsClient,
+        string TopicArn,
+        string QueueUrl,
+        string SubscriptionArn,
+        string SqsQueueName,
+        JsonSerializerOptions JsonOptions);
 }

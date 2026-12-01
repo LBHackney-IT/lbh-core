@@ -331,7 +331,16 @@ Injected into the mock application factory; used by tests to create topics and o
 
 ## ISnsEventVerifier
 
-One instance per topic. On construction it creates a temporary FIFO SQS queue unique to that topic and subscribes it to the topic so published events can be read in tests.
+One instance per topic. Creation sets up a temporary FIFO SQS queue unique to that topic and subscribes it so published events can be read in tests.
+
+Normal usage goes through `ISnsFixture.CreateSnsTopic` / `CreateSnsTopicAsync` (which register the verifier) and `GetSnsEventVerifier`. You do not need to construct a verifier yourself.
+
+If you do construct one directly (advanced / unit tests):
+
+- Prefer `SnsEventVerifier.CreateAsync(...)` when you can await
+- The public sync constructor still works and waits for the same setup
+
+`CreateSnsTopicAsync` uses `CreateAsync`, so topic + queue + subscribe are fully async on that path. Sync `CreateSnsTopic` still waits on the same work.
 
 #### Properties
 
@@ -339,10 +348,12 @@ One instance per topic. On construction it creates a temporary FIFO SQS queue un
 | :------- | :---------- |
 | `LastException` | Last failure from `VerifySnsEventRaised` (e.g. no messages, or the verify action threw). Annotated as `Exception?`. |
 
-#### Methods
+#### Methods / factories
 
-| Method | Description |
+| Member | Description |
 | :----- | :---------- |
+| `CreateAsync` (static on `SnsEventVerifier`) | Async factory: creates the temporary queue, subscribes it, returns a ready verifier. Prefer this over `new` when awaiting. |
+| Sync constructor | Same setup as `CreateAsync`, but waits synchronously. |
 | `VerifySnsEventRaised<T>` | Receives messages from the temporary queue and runs the verify action against each until one succeeds. |
 | `PurgeQueueMessages` | Purges this verifier’s temporary queue. |
-| `Dispose` / `DisposeAsync` | Unsubscribes, deletes the topic, and deletes the temporary queue. |
+| `Dispose` / `DisposeAsync` | Unsubscribes, deletes the topic, and deletes the temporary queue. Prefer async when the caller can await. |

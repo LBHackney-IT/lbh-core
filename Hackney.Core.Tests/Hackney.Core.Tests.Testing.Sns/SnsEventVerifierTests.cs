@@ -19,7 +19,7 @@ public class SnsEventVerifierTests
     private readonly Mock<IAmazonSQS> _mockSqs = new();
     private readonly Mock<IAmazonSimpleNotificationService> _mockSns = new();
 
-    private SnsEventVerifier CreateVerifier(string queueName = "test-messages-topic.fifo")
+    private async Task<SnsEventVerifier> CreateVerifierAsync(string queueName = "test-messages-topic.fifo")
     {
         _mockSqs
             .Setup(x => x.CreateQueueAsync(It.IsAny<CreateQueueRequest>(), It.IsAny<CancellationToken>()))
@@ -29,7 +29,8 @@ public class SnsEventVerifierTests
             .Setup(x => x.SubscribeQueueAsync(TopicArn, It.IsAny<ICoreAmazonSQS>(), QueueUrl))
             .ReturnsAsync(SubscriptionArn);
 
-        return new SnsEventVerifier(_mockSqs.Object, _mockSns.Object, TopicArn, queueName);
+        return await SnsEventVerifier.CreateAsync(
+            _mockSqs.Object, _mockSns.Object, TopicArn, queueName, TestContext.Current.CancellationToken);
     }
 
     private sealed class TestEvent
@@ -99,9 +100,43 @@ public class SnsEventVerifierTests
     }
 
     [Fact]
+    public async Task CreateAsync_GivenValidArgs_CreatesFifoQueueAndSubscribes()
+    {
+        // arrange
+        CreateQueueRequest? captured = null;
+        _mockSqs
+            .Setup(x => x.CreateQueueAsync(It.IsAny<CreateQueueRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<CreateQueueRequest, CancellationToken>((request, _) => captured = request)
+            .ReturnsAsync(new CreateQueueResponse { QueueUrl = QueueUrl });
+
+        _mockSns
+            .Setup(x => x.SubscribeQueueAsync(TopicArn, It.IsAny<ICoreAmazonSQS>(), QueueUrl))
+            .ReturnsAsync(SubscriptionArn);
+
+        // act
+        _ = await SnsEventVerifier.CreateAsync(
+            _mockSqs.Object,
+            _mockSns.Object,
+            TopicArn,
+            "test-messages-topic.fifo",
+            TestContext.Current.CancellationToken);
+
+        // assert
+        captured.Should().NotBeNull();
+        captured!.QueueName.Should().Be("test-messages-topic.fifo");
+        captured.Attributes.Should().ContainKey(QueueAttributeName.FifoQueue);
+        captured.Attributes[QueueAttributeName.FifoQueue].Should().Be("true");
+
+        _mockSns.Verify(
+            x => x.SubscribeQueueAsync(TopicArn, _mockSqs.Object, QueueUrl),
+            Times.Once);
+    }
+
+    [Fact]
     public void Constructor_GivenValidArgs_CreatesFifoQueueAndSubscribes()
     {
         // arrange
+        // Sync ctor remains as a wait-wrapper over CreateAsync.
         CreateQueueRequest? captured = null;
         _mockSqs
             .Setup(x => x.CreateQueueAsync(It.IsAny<CreateQueueRequest>(), It.IsAny<CancellationToken>()))
@@ -118,31 +153,30 @@ public class SnsEventVerifierTests
         // assert
         captured.Should().NotBeNull();
         captured!.QueueName.Should().Be("test-messages-topic.fifo");
-        captured.Attributes.Should().ContainKey(QueueAttributeName.FifoQueue);
-        captured.Attributes[QueueAttributeName.FifoQueue].Should().Be("true");
-
         _mockSns.Verify(
             x => x.SubscribeQueueAsync(TopicArn, _mockSqs.Object, QueueUrl),
             Times.Once);
     }
 
     [Fact]
-    public void Constructor_GivenCreateQueueReturnsNullQueueUrl_ThrowsInvalidOperationException()
+    public async Task CreateAsync_GivenCreateQueueReturnsNullQueueUrl_ThrowsInvalidOperationException()
     {
         // arrange
         _mockSqs
             .Setup(x => x.CreateQueueAsync(It.IsAny<CreateQueueRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CreateQueueResponse { QueueUrl = null });
 
-        Action act = () => _ = new SnsEventVerifier(_mockSqs.Object, _mockSns.Object, TopicArn);
+        Func<Task> act = async () =>
+            await SnsEventVerifier.CreateAsync(
+                _mockSqs.Object, _mockSns.Object, TopicArn, cancellationToken: TestContext.Current.CancellationToken);
 
         // act + assert
-        act.Should().Throw<InvalidOperationException>()
+        await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*QueueUrl*");
     }
 
     [Fact]
-    public void Constructor_GivenSubscribeReturnsNull_ThrowsInvalidOperationException()
+    public async Task CreateAsync_GivenSubscribeReturnsNull_ThrowsInvalidOperationException()
     {
         // arrange
         _mockSqs
@@ -153,10 +187,12 @@ public class SnsEventVerifierTests
             .Setup(x => x.SubscribeQueueAsync(TopicArn, It.IsAny<ICoreAmazonSQS>(), QueueUrl))
             .ReturnsAsync((string)null!);
 
-        Action act = () => _ = new SnsEventVerifier(_mockSqs.Object, _mockSns.Object, TopicArn);
+        Func<Task> act = async () =>
+            await SnsEventVerifier.CreateAsync(
+                _mockSqs.Object, _mockSns.Object, TopicArn, cancellationToken: TestContext.Current.CancellationToken);
 
         // act + assert
-        act.Should().Throw<InvalidOperationException>()
+        await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*subscription*");
     }
 
@@ -164,7 +200,7 @@ public class SnsEventVerifierTests
     public async Task VerifySnsEventRaised_GivenNullVerifyFunction_ThrowsArgumentNullException()
     {
         // arrange
-        var verifier = CreateVerifier();
+        var verifier = await CreateVerifierAsync();
 
         // act
         Func<Task> act = async () => await verifier.VerifySnsEventRaised<TestEvent>(null!);
@@ -178,7 +214,7 @@ public class SnsEventVerifierTests
     public async Task VerifySnsEventRaised_GivenNoMessages_ReturnsFalseAndSetsLastException()
     {
         // arrange
-        var verifier = CreateVerifier();
+        var verifier = await CreateVerifierAsync();
         _mockSqs
             .Setup(x => x.ReceiveMessageAsync(It.IsAny<ReceiveMessageRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReceiveMessageResponse { Messages = [] });
@@ -196,7 +232,7 @@ public class SnsEventVerifierTests
     public async Task VerifySnsEventRaised_GivenMatchingMessage_ReturnsTrue()
     {
         // arrange
-        var verifier = CreateVerifier();
+        var verifier = await CreateVerifierAsync();
         var body = SnsEnvelope(new TestEvent { Id = "1", Name = "created" });
 
         _mockSqs
@@ -222,7 +258,7 @@ public class SnsEventVerifierTests
     public async Task VerifySnsEventRaised_GivenVerifyFunctionThrows_ReturnsFalseAndCapturesException()
     {
         // arrange
-        var verifier = CreateVerifier();
+        var verifier = await CreateVerifierAsync();
         var body = SnsEnvelope(new TestEvent { Id = "1", Name = "created" });
 
         _mockSqs
@@ -246,7 +282,7 @@ public class SnsEventVerifierTests
     public async Task VerifySnsEventRaised_GivenEmptyMessageBody_ReturnsFalseAndSetsLastException()
     {
         // arrange
-        var verifier = CreateVerifier();
+        var verifier = await CreateVerifierAsync();
         _mockSqs
             .Setup(x => x.ReceiveMessageAsync(It.IsAny<ReceiveMessageRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ReceiveMessageResponse
@@ -267,7 +303,7 @@ public class SnsEventVerifierTests
     public async Task PurgeQueueMessages_GivenVerifier_PurgesConfiguredQueue()
     {
         // arrange
-        var verifier = CreateVerifier();
+        var verifier = await CreateVerifierAsync();
         PurgeQueueRequest? captured = null;
         _mockSqs
             .Setup(x => x.PurgeQueueAsync(It.IsAny<PurgeQueueRequest>(), It.IsAny<CancellationToken>()))
@@ -286,7 +322,7 @@ public class SnsEventVerifierTests
     public async Task DisposeAsync_GivenVerifier_UnsubscribesDeletesTopicAndQueue()
     {
         // arrange
-        var verifier = CreateVerifier();
+        var verifier = await CreateVerifierAsync();
         _mockSns
             .Setup(x => x.UnsubscribeAsync(SubscriptionArn, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Amazon.SimpleNotificationService.Model.UnsubscribeResponse());
@@ -310,7 +346,7 @@ public class SnsEventVerifierTests
     public async Task DisposeAsync_GivenAlreadyDisposed_DoesNotTeardownAgain()
     {
         // arrange
-        var verifier = CreateVerifier();
+        var verifier = await CreateVerifierAsync();
         _mockSns
             .Setup(x => x.UnsubscribeAsync(SubscriptionArn, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Amazon.SimpleNotificationService.Model.UnsubscribeResponse());
@@ -332,10 +368,10 @@ public class SnsEventVerifierTests
     }
 
     [Fact]
-    public void Dispose_GivenVerifier_RunsSameTeardownAsDisposeAsync()
+    public async Task Dispose_GivenVerifier_RunsSameTeardownAsDisposeAsync()
     {
         // arrange
-        var verifier = CreateVerifier();
+        var verifier = await CreateVerifierAsync();
         _mockSns
             .Setup(x => x.UnsubscribeAsync(SubscriptionArn, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Amazon.SimpleNotificationService.Model.UnsubscribeResponse());

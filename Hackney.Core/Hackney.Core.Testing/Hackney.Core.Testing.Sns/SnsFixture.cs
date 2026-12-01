@@ -119,12 +119,11 @@ public sealed class SnsFixture(
 
         Environment.SetEnvironmentVariable(topicArnEnvVarName, topicArn);
 
-        // Verifier construction still performs sync-over-async AWS setup (queue + subscribe).
-        _snsVerifiersByTopic[topicName] = new SnsEventVerifier(
+        _snsVerifiersByTopic[topicName] = await SnsEventVerifier.CreateAsync(
             AmazonSQS,
             SimpleNotificationService,
             topicArn,
-            QueueNameForTopic(topicName));
+            QueueNameForTopic(topicName)).ConfigureAwait(false);
     }
 
     private static string QueueNameForTopic(string topicName)
