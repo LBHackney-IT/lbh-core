@@ -5,10 +5,13 @@ It contains a fixture that can be used to set up a local DynamoDb instance so th
 
 It depends on [`Hackney.Core.DynamoDb`](../../Hackney.Core.DynamoDb/README.md) for DynamoDb client setup (`ConfigureDynamoDB()`). See that package's README for converters, paging helpers, and production configuration details.
 
+Upgrading from the previous major? See the [migration guide](MIGRATION.md).
+
 - [Prerequisites](#Prerequisites)
 - [Configuring the DynamoDb fixture](#Configuring-the-DynamoDb-fixture)
 - [TableDef](#TableDef)
 - [IDynamoDbFixture](#IDynamoDbFixture)
+- [Migration](MIGRATION.md)
 
 ## Prerequisites
 
