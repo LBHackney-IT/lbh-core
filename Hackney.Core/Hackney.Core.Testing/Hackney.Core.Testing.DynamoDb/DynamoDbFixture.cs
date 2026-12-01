@@ -55,7 +55,11 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
     }
 
     /// <inheritdoc />
-    public void EnsureTablesExist(IEnumerable<TableDef> tables)
+    public void EnsureTablesExist(IEnumerable<TableDef> tables) =>
+        EnsureTablesExistAsync(tables).ConfigureAwait(false).GetAwaiter().GetResult();
+
+    /// <inheritdoc />
+    public async Task EnsureTablesExistAsync(IEnumerable<TableDef> tables, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(tables);
 
@@ -69,7 +73,7 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
             try
             {
                 var request = BuildCreateTableRequest(table);
-                _ = DynamoDb.CreateTableAsync(request).GetAwaiter().GetResult();
+                await DynamoDb.CreateTableAsync(request, cancellationToken).ConfigureAwait(false);
             }
             catch (ResourceInUseException)
             {
@@ -102,6 +106,7 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
     {
         var keySchema = new List<KeySchemaElement> { new(table.KeyName, KeyType.HASH) };
         var attributes = new List<AttributeDefinition> { new(table.KeyName, table.KeyType) };
+
         if (!string.IsNullOrEmpty(table.RangeKeyName))
         {
             var rangeKeyType = table.RangeKeyType;

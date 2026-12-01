@@ -35,7 +35,9 @@ configures the fixture when xunit creates it.
 
 Calling `ConfigureDynamoDbFixture()` registers `IDynamoDbFixture` → `DynamoDbFixture` as a singleton in the DI container.
 
-This package is built with **nullable reference types** enabled. Non-NRT consumers do not need to change anything; null or empty arguments still fail at runtime via argument checks (`ConfigureDynamoDbFixture`, fixture constructor, `EnsureTablesExist`, `SaveEntityAsync`). NRT-enabled consumers should treat optional `TableDef` members as such — especially `RangeKeyName` / `RangeKeyType` (`string?` / `ScalarAttributeType?`).
+This package is built with **nullable reference types** enabled. Non-NRT consumers do not need to change anything; null or empty arguments still fail at runtime via argument checks (`ConfigureDynamoDbFixture`, fixture constructor, `EnsureTablesExist` / `EnsureTablesExistAsync`, `SaveEntityAsync`). NRT-enabled consumers should treat optional `TableDef` members as such — especially `RangeKeyName` / `RangeKeyType` (`string?` / `ScalarAttributeType?`).
+
+Prefer `EnsureTablesExistAsync` when the caller can await; sync `EnsureTablesExist` waits for the same work.
 
 ### Api projects
 
@@ -399,7 +401,7 @@ It contains the following:
 
 | Method                     | Description                                                                                                            |
 | :------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| `EnsureTablesExist`        | Called within the mock application factory's startup to ensure all the required tables exist before any tests are run. |
+| `EnsureTablesExist` / `EnsureTablesExistAsync` | Called within the mock application factory's startup to ensure all the required tables exist before any tests are run. Prefer async when the caller can await. |
 | `SaveEntityAsync`          | Saves an entity and registers it for cleanup on **this** fixture instance when disposed.                               |
 | `Dispose` / `DisposeAsync` | Deletes entities registered by `SaveEntityAsync`. Prefer async when the caller can await.                              |
 

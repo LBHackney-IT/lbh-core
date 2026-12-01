@@ -15,6 +15,10 @@ namespace Hackney.Core.Testing.DynamoDb;
 /// registered by <see cref="SaveEntityAsync{T}"/>. Prefer <see cref="IAsyncDisposable.DisposeAsync"/>
 /// when the caller can await; sync <see cref="IDisposable.Dispose"/> waits for the same cleanup.
 /// </para>
+/// <para>
+/// Prefer <see cref="EnsureTablesExistAsync"/> when the caller can await; sync
+/// <see cref="EnsureTablesExist"/> waits for the same work.
+/// </para>
 /// </remarks>
 public interface IDynamoDbFixture : IAsyncDisposable, IDisposable
 {
@@ -33,6 +37,9 @@ public interface IDynamoDbFixture : IAsyncDisposable, IDisposable
     /// If a table already exists, <see cref="Amazon.DynamoDBv2.Model.ResourceInUseException"/> is not rethrown.
     /// </summary>
     /// <param name="tables">Table definitions to create. Must not be null; entries must not be null.</param>
+    /// <remarks>
+    /// Prefer <see cref="EnsureTablesExistAsync"/> when the caller can await; this sync method waits for the same work.
+    /// </remarks>
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="tables"/> or a table entry is null, or a required
     /// <see cref="TableDef"/> member (<see cref="TableDef.KeyType"/>, or <see cref="TableDef.RangeKeyType"/>
@@ -42,6 +49,22 @@ public interface IDynamoDbFixture : IAsyncDisposable, IDisposable
     /// Thrown when <see cref="TableDef.Name"/> or <see cref="TableDef.KeyName"/> is null or empty.
     /// </exception>
     void EnsureTablesExist(IEnumerable<TableDef> tables);
+
+    /// <summary>
+    /// Creates the required table(s) on the configured DynamoDB instance.
+    /// If a table already exists, <see cref="Amazon.DynamoDBv2.Model.ResourceInUseException"/> is not rethrown.
+    /// </summary>
+    /// <param name="tables">Table definitions to create. Must not be null; entries must not be null.</param>
+    /// <param name="cancellationToken">Token used for each create-table call.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="tables"/> or a table entry is null, or a required
+    /// <see cref="TableDef"/> member (<see cref="TableDef.KeyType"/>, or <see cref="TableDef.RangeKeyType"/>
+    /// when a range key name is set) is null.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when <see cref="TableDef.Name"/> or <see cref="TableDef.KeyName"/> is null or empty.
+    /// </exception>
+    Task EnsureTablesExistAsync(IEnumerable<TableDef> tables, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Saves the supplied entity to the configured DynamoDB instance and registers it for automatic

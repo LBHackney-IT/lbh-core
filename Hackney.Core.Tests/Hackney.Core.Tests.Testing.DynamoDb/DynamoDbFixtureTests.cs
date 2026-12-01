@@ -451,6 +451,31 @@ public class DynamoDbFixtureTests
     }
 
     [Fact]
+    public async Task EnsureTablesExistAsync_GivenValidTable_AwaitsCreateTable()
+    {
+        // arrange
+        var capturer = SetupCreateTableCapture();
+
+        // act
+        await _dynamoDbFixture.EnsureTablesExistAsync(
+        [
+            new TableDef
+            {
+                Name = "Things",
+                KeyName = "id",
+                KeyType = ScalarAttributeType.S
+            }
+        ], TestContext.Current.CancellationToken);
+
+        // assert
+        capturer.Request.Should().NotBeNull();
+        capturer.Request!.TableName.Should().Be("Things");
+        _mockDynamoDb.Verify(
+            x => x.CreateTableAsync(It.IsAny<CreateTableRequest>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
     public async Task SaveEntityAsync_GivenEntity_CallsContextSaveAsync()
     {
         // arrange
