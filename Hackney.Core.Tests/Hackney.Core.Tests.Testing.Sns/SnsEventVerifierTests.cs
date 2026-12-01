@@ -49,54 +49,64 @@ public class SnsEventVerifierTests
     }
 
     [Fact]
-    public void Constructor_GivenNullAmazonSqs_ThrowsArgumentNullException()
+    public async Task CreateAsync_GivenNullAmazonSqs_ThrowsArgumentNullException()
     {
         // arrange
         // Non-NRT consumers can pass null clients; runtime must still reject them.
-        Action act = () => _ = new SnsEventVerifier(null!, _mockSns.Object, TopicArn);
+        Func<Task> act = async () =>
+            await SnsEventVerifier.CreateAsync(
+                null!, _mockSns.Object, TopicArn, cancellationToken: TestContext.Current.CancellationToken);
 
         // act + assert
-        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == "amazonSQS");
+        await act.Should().ThrowAsync<ArgumentNullException>().Where(ex => ex.ParamName == "amazonSQS");
     }
 
     [Fact]
-    public void Constructor_GivenNullSnsClient_ThrowsArgumentNullException()
+    public async Task CreateAsync_GivenNullSnsClient_ThrowsArgumentNullException()
     {
         // arrange
-        Action act = () => _ = new SnsEventVerifier(_mockSqs.Object, null!, TopicArn);
+        Func<Task> act = async () =>
+            await SnsEventVerifier.CreateAsync(
+                _mockSqs.Object, null!, TopicArn, cancellationToken: TestContext.Current.CancellationToken);
 
         // act + assert
-        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == "snsClient");
+        await act.Should().ThrowAsync<ArgumentNullException>().Where(ex => ex.ParamName == "snsClient");
     }
 
     [Fact]
-    public void Constructor_GivenNullTopicArn_ThrowsArgumentException()
+    public async Task CreateAsync_GivenNullTopicArn_ThrowsArgumentException()
     {
         // arrange
-        Action act = () => _ = new SnsEventVerifier(_mockSqs.Object, _mockSns.Object, null!);
+        Func<Task> act = async () =>
+            await SnsEventVerifier.CreateAsync(
+                _mockSqs.Object, _mockSns.Object, null!, cancellationToken: TestContext.Current.CancellationToken);
 
         // act + assert
-        act.Should().Throw<ArgumentException>().Where(ex => ex.ParamName == "topicArn");
+        await act.Should().ThrowAsync<ArgumentException>().Where(ex => ex.ParamName == "topicArn");
     }
 
     [Fact]
-    public void Constructor_GivenEmptyTopicArn_ThrowsArgumentException()
+    public async Task CreateAsync_GivenEmptyTopicArn_ThrowsArgumentException()
     {
         // arrange
-        Action act = () => _ = new SnsEventVerifier(_mockSqs.Object, _mockSns.Object, "");
+        Func<Task> act = async () =>
+            await SnsEventVerifier.CreateAsync(
+                _mockSqs.Object, _mockSns.Object, "", cancellationToken: TestContext.Current.CancellationToken);
 
         // act + assert
-        act.Should().Throw<ArgumentException>().Where(ex => ex.ParamName == "topicArn");
+        await act.Should().ThrowAsync<ArgumentException>().Where(ex => ex.ParamName == "topicArn");
     }
 
     [Fact]
-    public void Constructor_GivenEmptyQueueName_ThrowsArgumentException()
+    public async Task CreateAsync_GivenEmptyQueueName_ThrowsArgumentException()
     {
         // arrange
-        Action act = () => _ = new SnsEventVerifier(_mockSqs.Object, _mockSns.Object, TopicArn, "");
+        Func<Task> act = async () =>
+            await SnsEventVerifier.CreateAsync(
+                _mockSqs.Object, _mockSns.Object, TopicArn, "", TestContext.Current.CancellationToken);
 
         // act + assert
-        act.Should().Throw<ArgumentException>().Where(ex => ex.ParamName == "sqsQueueName");
+        await act.Should().ThrowAsync<ArgumentException>().Where(ex => ex.ParamName == "sqsQueueName");
     }
 
     [Fact]
@@ -127,32 +137,6 @@ public class SnsEventVerifierTests
         captured.Attributes.Should().ContainKey(QueueAttributeName.FifoQueue);
         captured.Attributes[QueueAttributeName.FifoQueue].Should().Be("true");
 
-        _mockSns.Verify(
-            x => x.SubscribeQueueAsync(TopicArn, _mockSqs.Object, QueueUrl),
-            Times.Once);
-    }
-
-    [Fact]
-    public void Constructor_GivenValidArgs_CreatesFifoQueueAndSubscribes()
-    {
-        // arrange
-        // Sync ctor remains as a wait-wrapper over CreateAsync.
-        CreateQueueRequest? captured = null;
-        _mockSqs
-            .Setup(x => x.CreateQueueAsync(It.IsAny<CreateQueueRequest>(), It.IsAny<CancellationToken>()))
-            .Callback<CreateQueueRequest, CancellationToken>((request, _) => captured = request)
-            .ReturnsAsync(new CreateQueueResponse { QueueUrl = QueueUrl });
-
-        _mockSns
-            .Setup(x => x.SubscribeQueueAsync(TopicArn, It.IsAny<ICoreAmazonSQS>(), QueueUrl))
-            .ReturnsAsync(SubscriptionArn);
-
-        // act
-        _ = new SnsEventVerifier(_mockSqs.Object, _mockSns.Object, TopicArn, "test-messages-topic.fifo");
-
-        // assert
-        captured.Should().NotBeNull();
-        captured!.QueueName.Should().Be("test-messages-topic.fifo");
         _mockSns.Verify(
             x => x.SubscribeQueueAsync(TopicArn, _mockSqs.Object, QueueUrl),
             Times.Once);

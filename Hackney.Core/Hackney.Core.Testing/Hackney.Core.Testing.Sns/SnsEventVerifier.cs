@@ -16,44 +16,30 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
     private readonly string _topicArn;
     private readonly string _queueUrl;
     private readonly string _subscriptionArn;
-
-    private readonly string _sqsQueueName;
     private bool _disposed;
 
     /// <inheritdoc />
     public Exception? LastException { get; private set; }
 
-    /// <summary>
-    /// Creates a temporary FIFO SQS queue and subscribes it to <paramref name="topicArn"/> so tests can read published events.
-    /// Prefer <see cref="CreateAsync"/> when the caller can await; this sync constructor waits for the same setup.
-    /// </summary>
-    /// <param name="amazonSQS">The SQS client.</param>
-    /// <param name="snsClient">The SNS client.</param>
-    /// <param name="topicArn">The topic ARN to subscribe to.</param>
-    /// <param name="sqsQueueName">FIFO queue name unique to this topic (must end with <c>.fifo</c>).</param>
-    public SnsEventVerifier(
+    private SnsEventVerifier(
         IAmazonSQS amazonSQS,
         IAmazonSimpleNotificationService snsClient,
         string topicArn,
-        string sqsQueueName = "test-messages.fifo")
-        : this(CreateStateAsync(amazonSQS, snsClient, topicArn, sqsQueueName)
-            .ConfigureAwait(false).GetAwaiter().GetResult())
+        string queueUrl,
+        string subscriptionArn,
+        JsonSerializerOptions jsonOptions)
     {
-    }
-
-    private SnsEventVerifier(CreatedState state)
-    {
-        _amazonSQS = state.AmazonSQS;
-        _snsClient = state.SnsClient;
-        _topicArn = state.TopicArn;
-        _queueUrl = state.QueueUrl;
-        _subscriptionArn = state.SubscriptionArn;
-        _sqsQueueName = state.SqsQueueName;
-        _jsonOptions = state.JsonOptions;
+        _amazonSQS = amazonSQS;
+        _snsClient = snsClient;
+        _topicArn = topicArn;
+        _queueUrl = queueUrl;
+        _subscriptionArn = subscriptionArn;
+        _jsonOptions = jsonOptions;
     }
 
     /// <summary>
     /// Creates a temporary FIFO SQS queue and subscribes it to <paramref name="topicArn"/> so tests can read published events.
+    /// Prefer creating verifiers via <see cref="ISnsFixture.CreateSnsTopicAsync{T}"/> / <see cref="ISnsFixture.CreateSnsTopic{T}"/>.
     /// </summary>
     /// <param name="amazonSQS">The SQS client.</param>
     /// <param name="snsClient">The SNS client.</param>
@@ -65,18 +51,6 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
         IAmazonSimpleNotificationService snsClient,
         string topicArn,
         string sqsQueueName = "test-messages.fifo",
-        CancellationToken cancellationToken = default)
-    {
-        var state = await CreateStateAsync(amazonSQS, snsClient, topicArn, sqsQueueName, cancellationToken)
-            .ConfigureAwait(false);
-        return new SnsEventVerifier(state);
-    }
-
-    private static async Task<CreatedState> CreateStateAsync(
-        IAmazonSQS amazonSQS,
-        IAmazonSimpleNotificationService snsClient,
-        string topicArn,
-        string sqsQueueName,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(amazonSQS);
@@ -105,13 +79,12 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException($"SubscribeQueueAsync did not return a subscription ARN for topic '{topicArn}'.");
 
-        return new CreatedState(
+        return new SnsEventVerifier(
             amazonSQS,
             snsClient,
             topicArn,
             queueUrl,
             subscriptionArn,
-            sqsQueueName,
             CreateJsonOptions());
     }
 
@@ -219,13 +192,4 @@ public sealed class SnsEventVerifier : ISnsEventVerifier
             return false;
         }
     }
-
-    private sealed record CreatedState(
-        IAmazonSQS AmazonSQS,
-        IAmazonSimpleNotificationService SnsClient,
-        string TopicArn,
-        string QueueUrl,
-        string SubscriptionArn,
-        string SqsQueueName,
-        JsonSerializerOptions JsonOptions);
 }
