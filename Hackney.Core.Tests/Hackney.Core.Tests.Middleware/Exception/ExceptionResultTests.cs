@@ -17,13 +17,13 @@ namespace Hackney.Core.Tests.Middleware.Exception
         public void Constructor_SetsDefaultStatusCode_WhenStatusCodeIsOmitted()
         {
             // arrange & act
-            var sut = new ExceptionResult(_errorMessage, _traceId, _correlationId);
+            var exceptionResult = new ExceptionResult(_errorMessage, _traceId, _correlationId);
 
             // assert
-            sut.CorrelationId.Should().Be(_correlationId);
-            sut.Message.Should().Be(_errorMessage);
-            sut.StatusCode.Should().Be(ExceptionResult.DefaultStatusCode);
-            sut.TraceId.Should().Be(_traceId);
+            exceptionResult.CorrelationId.Should().Be(_correlationId);
+            exceptionResult.Message.Should().Be(_errorMessage);
+            exceptionResult.StatusCode.Should().Be(ExceptionResult.DefaultStatusCode);
+            exceptionResult.TraceId.Should().Be(_traceId);
         }
 
         [Theory]
@@ -32,20 +32,20 @@ namespace Hackney.Core.Tests.Middleware.Exception
         public void Constructor_SetsStatusCode_WhenStatusCodeIsProvided(int statusCode)
         {
             // arrange & act
-            var sut = new ExceptionResult(_errorMessage, _traceId, _correlationId, statusCode);
+            var exceptionResult = new ExceptionResult(_errorMessage, _traceId, _correlationId, statusCode);
 
             // assert
-            sut.CorrelationId.Should().Be(_correlationId);
-            sut.Message.Should().Be(_errorMessage);
-            sut.StatusCode.Should().Be(statusCode);
-            sut.TraceId.Should().Be(_traceId);
+            exceptionResult.CorrelationId.Should().Be(_correlationId);
+            exceptionResult.Message.Should().Be(_errorMessage);
+            exceptionResult.StatusCode.Should().Be(statusCode);
+            exceptionResult.TraceId.Should().Be(_traceId);
         }
 
         [Fact]
         public void ToString_SerializesToCamelCaseJson()
         {
             // arrange
-            var sut = new ExceptionResult(_errorMessage, _traceId, _correlationId);
+            var exceptionResult = new ExceptionResult(_errorMessage, _traceId, _correlationId);
             var settings = new JsonSerializerSettings()
             {
                 NullValueHandling = NullValueHandling.Ignore,
@@ -53,10 +53,10 @@ namespace Hackney.Core.Tests.Middleware.Exception
             };
 
             // act
-            var asJson = sut.ToString();
+            var asJson = exceptionResult.ToString();
 
             // assert
-            sut.Should().BeEquivalentTo(JsonConvert.DeserializeObject<ExceptionResult>(asJson, settings));
+            exceptionResult.Should().BeEquivalentTo(JsonConvert.DeserializeObject<ExceptionResult>(asJson, settings));
         }
     }
 }

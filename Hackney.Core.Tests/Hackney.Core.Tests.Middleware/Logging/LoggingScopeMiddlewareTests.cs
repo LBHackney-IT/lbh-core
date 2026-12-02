@@ -41,10 +41,10 @@ namespace Hackney.Core.Tests.Middleware.Logging
         {
             // arrange
             _token.Email = email;
-            var sut = new LoggingScopeMiddleware(null);
+            var middleware = new LoggingScopeMiddleware(null);
 
             // act
-            await sut.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
+            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
 
             // assert
             var expectedState = $"CorrelationId: {_correlationId}; UserEmail: {email ?? "(null)"}";
@@ -56,10 +56,10 @@ namespace Hackney.Core.Tests.Middleware.Logging
         {
             // arrange
             _mockTokenFactory.Setup(x => x.Create(_httpContext.Request.Headers, ITokenFactory.DefaultHeaderName)).Returns((Token)null);
-            var sut = new LoggingScopeMiddleware(null);
+            var middleware = new LoggingScopeMiddleware(null);
 
             // act
-            await sut.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
+            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
 
             // assert
             var expectedState = $"CorrelationId: {_correlationId}; UserEmail: (null)";
@@ -76,11 +76,11 @@ namespace Hackney.Core.Tests.Middleware.Logging
                 requestDelegateCalled = true;
                 return Task.CompletedTask;
             };
-            var sut = new LoggingScopeMiddleware(next);
+            var middleware = new LoggingScopeMiddleware(next);
             var httpContext = new DefaultHttpContext();
 
             // act
-            await sut.InvokeAsync(httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
 
             // assert
             requestDelegateCalled.Should().BeTrue();

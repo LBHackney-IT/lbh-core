@@ -26,13 +26,13 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
         public async Task InvokeAsync_PreservesCorrelationId_WhenHeaderAlreadyExists()
         {
             // arrange
-            var sut = new CorrelationIdMiddleware(null);
+            var middleware = new CorrelationIdMiddleware(null);
             var httpContext = new DefaultHttpContext();
             var headerValue = "123";
             httpContext.Request.Headers.Add(HeaderConstants.CorrelationId, headerValue);
 
             // act
-            await sut.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
 
             // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().BeEquivalentTo(headerValue);
@@ -42,11 +42,11 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
         public async Task InvokeAsync_AddsCorrelationId_WhenHeaderIsMissing()
         {
             // arrange
-            var sut = new CorrelationIdMiddleware(null);
+            var middleware = new CorrelationIdMiddleware(null);
             var httpContext = new DefaultHttpContext();
 
             // act
-            await sut.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
 
             // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
@@ -62,11 +62,11 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
                 requestDelegateCalled = true;
                 return Task.CompletedTask;
             };
-            var sut = new CorrelationIdMiddleware(next);
+            var middleware = new CorrelationIdMiddleware(next);
             var httpContext = new DefaultHttpContext();
 
             // act
-            await sut.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
 
             // assert
             requestDelegateCalled.Should().BeTrue();
@@ -77,10 +77,10 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
         {
             // arrange
             var (httpContext, _, next) = CreateContextWithResponseFeature();
-            var sut = new CorrelationIdMiddleware(next);
+            var middleware = new CorrelationIdMiddleware(next);
 
             // act
-            await sut.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
 
             // assert
             var response = httpContext.Response;
@@ -94,10 +94,10 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var existingResponseCorrelationId = "existing-response-id";
             var (httpContext, _, next) = CreateContextWithResponseFeature();
             httpContext.Response.Headers.Add(HeaderConstants.CorrelationId, existingResponseCorrelationId);
-            var sut = new CorrelationIdMiddleware(next);
+            var middleware = new CorrelationIdMiddleware(next);
 
             // act
-            await sut.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
 
             // assert
             httpContext.Response.Headers[HeaderConstants.CorrelationId].ToString().Should().Be(existingResponseCorrelationId);
@@ -110,11 +110,14 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var services = new ServiceCollection().BuildServiceProvider();
             var app = new ApplicationBuilder(services);
             app.UseCorrelationId();
+            // Registers a no-op terminal middleware at the end of the pipeline (does not execute it yet).
             app.Run(_ => Task.CompletedTask);
+
+            RequestDelegate requestPipeline = app.Build();
             var httpContext = new DefaultHttpContext();
 
             // act
-            await app.Build()(httpContext).ConfigureAwait(false);
+            await requestPipeline(httpContext).ConfigureAwait(false);
 
             // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
