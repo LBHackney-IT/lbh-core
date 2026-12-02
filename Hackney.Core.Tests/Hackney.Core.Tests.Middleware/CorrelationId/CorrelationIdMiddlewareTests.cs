@@ -2,8 +2,11 @@
 using FluentAssertions;
 using Hackney.Core.Middleware;
 using Hackney.Core.Middleware.CorrelationId;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder.Internal;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Hackney.Core.Tests.Middleware.CorrelationId
@@ -79,6 +82,46 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             // Assert
             var response = httpContext.Response;
             response.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
+        }
+
+        [Fact]
+        public async Task DoesNotOverwriteCorrelationIdInResponseIfAlreadyPresent()
+        {
+            // Arrange
+            var existingResponseCorrelationId = "existing-response-id";
+            var feature = new DummyResponseFeature();
+            var httpContext = new DefaultHttpContext();
+            httpContext.Features.Set<IHttpResponseFeature>(feature);
+            httpContext.Response.Headers.Add(HeaderConstants.CorrelationId, existingResponseCorrelationId);
+            RequestDelegate next = async (ctx) =>
+            {
+                await feature.InvokeCallBack().ConfigureAwait(false);
+            };
+            var sut = new CorrelationIdMiddleware(next);
+
+            // Act
+            await sut.InvokeAsync(httpContext).ConfigureAwait(false);
+
+            // Assert
+            httpContext.Response.Headers[HeaderConstants.CorrelationId].ToString().Should().Be(existingResponseCorrelationId);
+        }
+
+        [Fact]
+        public async Task UseCorrelationIdRegistersMiddleware()
+        {
+            // Arrange
+            var services = new ServiceCollection().BuildServiceProvider();
+            var app = new ApplicationBuilder(services);
+            app.UseCorrelationId();
+            app.Run(_ => Task.CompletedTask);
+
+            var httpContext = new DefaultHttpContext();
+
+            // Act
+            await app.Build()(httpContext).ConfigureAwait(false);
+
+            // Assert
+            httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
         }
     }
 }
