@@ -1,5 +1,4 @@
 ﻿using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Primitives;
 
 namespace Hackney.Core.Middleware
 {
@@ -15,15 +14,14 @@ namespace Hackney.Core.Middleware
         /// <returns>The required value or null</returns>
         public static string? GetHeaderValue(this IHeaderDictionary headers, string key)
         {
-            if (headers is null)
-                throw new ArgumentNullException(nameof(headers));
+            ArgumentNullException.ThrowIfNull(headers);
             if (string.IsNullOrEmpty(key))
                 throw new ArgumentNullException(nameof(key));
 
-            if (headers.TryGetValue(key, out StringValues val))
+            if (headers.TryGetValue(key, out var val))
                 return val.FirstOrDefault();
-            else
-                return default(string);
+
+            return null;
         }
     }
 }

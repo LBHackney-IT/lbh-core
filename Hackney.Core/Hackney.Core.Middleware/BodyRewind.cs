@@ -34,7 +34,7 @@ namespace Hackney.Core.Middleware
         /// <returns>An App builder</returns>
         public static IApplicationBuilder EnableRequestBodyRewind(this IApplicationBuilder app)
         {
-            if (app == null) throw new ArgumentNullException(nameof(app));
+            ArgumentNullException.ThrowIfNull(app);
 
             return app.UseMiddleware<BodyRewindMiddleware>();
         }
