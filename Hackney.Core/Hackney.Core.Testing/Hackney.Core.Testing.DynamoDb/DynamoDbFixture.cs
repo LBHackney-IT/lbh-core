@@ -1,129 +1,168 @@
 ﻿using Amazon.DynamoDBv2;
 using Amazon.DynamoDBv2.DataModel;
 using Amazon.DynamoDBv2.Model;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
-namespace Hackney.Core.Testing.DynamoDb
+namespace Hackney.Core.Testing.DynamoDb;
+
+/// <inheritdoc />
+public sealed class DynamoDbFixture : IDynamoDbFixture
 {
+    /// <inheritdoc />
+    public IDynamoDBContext DynamoDbContext { get; }
+
+    /// <inheritdoc />
+    public IAmazonDynamoDB DynamoDb { get; }
+
+    private readonly List<Func<Task>> _cleanup = [];
+    private bool _disposed;
+
     /// <summary>
-    /// DynamoDb fixture class to be used to set up a local database instance for use in tests where a 
-    /// "real" instance is required.
+    /// Creates a fixture that uses the given context and client.
     /// </summary>
-    public class DynamoDbFixture : IDynamoDbFixture
+    /// <param name="dynamoDbContext">DynamoDB context used for Save/Delete.</param>
+    /// <param name="dynamoDb">Low-level DynamoDB client used for table create.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="dynamoDbContext"/> or <paramref name="dynamoDb"/> is null.
+    /// </exception>
+    public DynamoDbFixture(IDynamoDBContext dynamoDbContext, IAmazonDynamoDB dynamoDb)
     {
-        /// <summary>
-        /// A IDynamoDBContext reference
-        /// </summary>
-        public IDynamoDBContext DynamoDbContext { get; private set; }
+        // Non-NRT consumers can still pass null; reject at the boundary.
+        ArgumentNullException.ThrowIfNull(dynamoDbContext);
+        ArgumentNullException.ThrowIfNull(dynamoDb);
+        DynamoDbContext = dynamoDbContext;
+        DynamoDb = dynamoDb;
+    }
 
-        /// <summary>
-        /// A IAmazonDynamoDB reference
-        /// </summary>
-        public IAmazonDynamoDB DynamoDb { get; private set; }
+    /// <inheritdoc cref="IDisposable.Dispose" />
+    public void Dispose()
+    {
+        DisposeAsync().AsTask().GetAwaiter().GetResult();
+        GC.SuppressFinalize(this);
+    }
 
-        private static List<Action> _cleanup = new List<Action>();
+    /// <inheritdoc cref="IAsyncDisposable.DisposeAsync" />
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+            return;
 
-        public DynamoDbFixture(IDynamoDBContext dynamoDbContext, IAmazonDynamoDB dynamoDb)
+        foreach (var cleanup in _cleanup)
+            await cleanup().ConfigureAwait(false);
+
+        _cleanup.Clear();
+        _disposed = true;
+        GC.SuppressFinalize(this);
+    }
+
+    /// <inheritdoc />
+    public void EnsureTablesExist(IEnumerable<TableDef> tables) =>
+        EnsureTablesExistAsync(tables).ConfigureAwait(false).GetAwaiter().GetResult();
+
+    /// <inheritdoc />
+    public async Task EnsureTablesExistAsync(IEnumerable<TableDef> tables, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(tables);
+
+        foreach (var table in tables)
         {
-            DynamoDb = dynamoDb;
-            DynamoDbContext = dynamoDbContext;
-        }
+            ArgumentNullException.ThrowIfNull(table);
+            ArgumentException.ThrowIfNullOrEmpty(table.Name);
+            ArgumentException.ThrowIfNullOrEmpty(table.KeyName);
+            ArgumentNullException.ThrowIfNull(table.KeyType);
 
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        private bool _disposed;
-        protected virtual void Dispose(bool disposing)
-        {
-            if (disposing && !_disposed)
+            try
             {
-                foreach (var act in _cleanup)
-                    act();
-
-                _disposed = true;
+                var request = BuildCreateTableRequest(table);
+                await DynamoDb.CreateTableAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+            catch (ResourceInUseException)
+            {
+                // It already exists :-)
             }
         }
+    }
 
-        /// <summary>
-        /// Uses the configured DynamoDb instance to created the required table(s). 
-        /// If the table already exists then the ResourceInUseException is *not* rethrown.
-        /// </summary>
-        /// <param name="tables">List of table definitions to create</param>
-        public void EnsureTablesExist(List<TableDef> tables)
+    /// <inheritdoc />
+    public async Task SaveEntityAsync<T>(T entity) where T : class
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+
+        await DynamoDbContext.SaveAsync(entity).ConfigureAwait(false);
+        _cleanup.Add(async () =>
         {
-            foreach (var table in tables)
+            try
             {
-                try
-                {
-                    var keySchema = new List<KeySchemaElement> { new KeySchemaElement(table.KeyName, KeyType.HASH) };
-                    var attributes = new List<AttributeDefinition> { new AttributeDefinition(table.KeyName, table.KeyType) };
-                    if (!string.IsNullOrEmpty(table.RangeKeyName))
-                    {
-                        keySchema.Add(new KeySchemaElement(table.RangeKeyName, KeyType.RANGE));
-                        attributes.Add(new AttributeDefinition(table.RangeKeyName, table.RangeKeyType));
-                    }
-
-                    foreach (var localIndex in table.LocalSecondaryIndexes)
-                    {
-                        var indexRangeKey = localIndex.KeySchema.FirstOrDefault(y => y.KeyType == KeyType.RANGE);
-                        if ((null != indexRangeKey) && (!attributes.Any(x => x.AttributeName == indexRangeKey.AttributeName)))
-                            attributes.Add(new AttributeDefinition(indexRangeKey.AttributeName, ScalarAttributeType.S)); // Assume a string for now.
-                    }
-
-                    foreach (var globalIndex in table.GlobalSecondaryIndexes)
-                    {
-                        foreach (var key in globalIndex.KeySchema)
-                        {
-                            if (!attributes.Any(x => x.AttributeName == key.AttributeName))
-                                attributes.Add(new AttributeDefinition(key.AttributeName, ScalarAttributeType.S)); // Assume a string for now.
-                        }
-                    }
-
-                    var request = new CreateTableRequest(table.Name,
-                        keySchema,
-                        attributes,
-                        new ProvisionedThroughput(3, 3))
-                    {
-                        LocalSecondaryIndexes = table.LocalSecondaryIndexes,
-                        GlobalSecondaryIndexes = table.GlobalSecondaryIndexes
-                    };
-                    _ = DynamoDb.CreateTableAsync(request).GetAwaiter().GetResult();
-                }
-                catch (ResourceInUseException)
-                {
-                    // It already exists :-)
-                }
+                await DynamoDbContext.DeleteAsync(entity).ConfigureAwait(false);
             }
+            catch (ConditionalCheckFailedException ex)
+            {
+                // Ignore this exception as it means the entity has already been deleted
+                Console.WriteLine($"Delete failed: {ex.Message}");
+            }
+        });
+    }
+
+    private static CreateTableRequest BuildCreateTableRequest(TableDef table)
+    {
+        var keySchema = new List<KeySchemaElement> { new(table.KeyName, KeyType.HASH) };
+        var attributes = new List<AttributeDefinition> { new(table.KeyName, table.KeyType) };
+
+        if (!string.IsNullOrEmpty(table.RangeKeyName))
+        {
+            var rangeKeyType = table.RangeKeyType;
+            ArgumentNullException.ThrowIfNull(rangeKeyType);
+
+            keySchema.Add(new KeySchemaElement(table.RangeKeyName, KeyType.RANGE));
+            attributes.Add(new AttributeDefinition(table.RangeKeyName, rangeKeyType));
         }
 
-        /// <summary>
-        /// Saves the supplied entity to the configured DynamoDb instance. 
-        /// Also amtains a reference to the save entity and will remove it from the database automatically when disposed.
-        /// </summary>
-        /// <typeparam name="T">The entity type</typeparam>
-        /// <param name="entity">The entity instance</param>
-        /// <returns>Task</returns>
-        public async Task SaveEntityAsync<T>(T entity) where T : class
+        foreach (var localIndex in table.LocalSecondaryIndexes)
         {
-            await DynamoDbContext.SaveAsync<T>(entity).ConfigureAwait(false);
-            _cleanup.Add(async () =>
-            {
-                try
-                {
-                    await DynamoDbContext.DeleteAsync(entity).ConfigureAwait(false);
-                }
-                catch (ConditionalCheckFailedException ex)
-                {
-                    // Ignore this exception as it means the entity has already been deleted
-                    Console.WriteLine($"Delete failed: {ex.Message}");
-                }
-            });
+            ArgumentNullException.ThrowIfNull(localIndex);
+            var indexRangeKey = localIndex.KeySchema.FirstOrDefault(y => y.KeyType == KeyType.RANGE);
+            if (indexRangeKey is not null)
+                AddAttributeIfMissing(attributes, indexRangeKey.AttributeName, table);
         }
+
+        foreach (var globalIndex in table.GlobalSecondaryIndexes)
+        {
+            ArgumentNullException.ThrowIfNull(globalIndex);
+            foreach (var key in globalIndex.KeySchema)
+                AddAttributeIfMissing(attributes, key.AttributeName, table);
+        }
+
+        return new CreateTableRequest(table.Name,
+            keySchema,
+            attributes,
+            new ProvisionedThroughput(3, 3))
+        {
+            LocalSecondaryIndexes = table.LocalSecondaryIndexes,
+            GlobalSecondaryIndexes = table.GlobalSecondaryIndexes
+        };
+    }
+
+    private static void AddAttributeIfMissing(
+        List<AttributeDefinition> attributes,
+        string attributeName,
+        TableDef table)
+    {
+        // CreateTable requires an AttributeDefinition for every key attribute named in KeySchema
+        // (table keys and index keys). Table PK/SK are already added above — skip duplicates.
+        if (attributes.Any(x => x.AttributeName == attributeName))
+            return;
+
+        attributes.Add(new AttributeDefinition(attributeName, ResolveIndexAttributeType(table, attributeName)));
+    }
+
+    private static ScalarAttributeType ResolveIndexAttributeType(TableDef table, string attributeName)
+    {
+        if (table.AttributeTypes.TryGetValue(attributeName, out var attributeType))
+        {
+            ArgumentNullException.ThrowIfNull(attributeType);
+            return attributeType;
+        }
+
+        // Backward-compatible default when the consumer omits AttributeTypes (string keys).
+        return ScalarAttributeType.S;
     }
 }
