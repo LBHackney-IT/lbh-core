@@ -1,105 +1,137 @@
 ﻿using Amazon.SimpleNotificationService;
 using Amazon.SimpleNotificationService.Model;
 using Amazon.SQS;
-using System;
-using System.Collections.Generic;
 
-namespace Hackney.Core.Testing.Sns
+namespace Hackney.Core.Testing.Sns;
+
+/// <inheritdoc />
+/// <param name="simpleNotificationService">SNS client used for topic operations.</param>
+/// <param name="amazonSqs">
+/// Optional SQS client for verifier queues. When null, created from <c>Localstack_SnsServiceUrl</c>.
+/// </param>
+public sealed class SnsFixture(
+    IAmazonSimpleNotificationService simpleNotificationService,
+    IAmazonSQS? amazonSqs = null) : ISnsFixture
 {
-    /// <summary>
-    /// Sns fixture class to be used to set up a local Sns instance for use in tests where a 
-    /// "real" instance is required.
-    /// </summary>
-    public class SnsFixture : ISnsFixture
+    /// <inheritdoc />
+    public IAmazonSimpleNotificationService SimpleNotificationService { get; } =
+        simpleNotificationService ?? throw new ArgumentNullException(nameof(simpleNotificationService));
+
+    /// <inheritdoc />
+    public IAmazonSQS AmazonSQS { get; } = amazonSqs ?? CreateAmazonSqsClient();
+
+    private readonly Dictionary<string, ISnsEventVerifier> _snsVerifiersByTopic = new(StringComparer.Ordinal);
+    private bool _disposed;
+
+    private static AmazonSQSClient CreateAmazonSqsClient()
     {
-        /// <summary>
-        /// An IAmazonSimpleNotificationService reference
-        /// </summary>
-        public IAmazonSimpleNotificationService SimpleNotificationService { get; private set; }
-
-        /// <summary>
-        /// An IAmazonSQS reference
-        /// </summary>
-        public IAmazonSQS AmazonSQS { get; private set; }
-
-        private readonly Dictionary<string, ISnsEventVerifier> _snsVerifers;
-
-        public SnsFixture(IAmazonSimpleNotificationService simpleNotificationService)
+        var localstackUrl = Environment.GetEnvironmentVariable("Localstack_SnsServiceUrl");
+        if (string.IsNullOrEmpty(localstackUrl))
         {
-            SimpleNotificationService = simpleNotificationService;
-            var localstackUrl = Environment.GetEnvironmentVariable("Localstack_SnsServiceUrl");
-            AmazonSQS = new AmazonSQSClient(new AmazonSQSConfig() { ServiceURL = localstackUrl });
-
-            _snsVerifers = new Dictionary<string, ISnsEventVerifier>();
+            throw new InvalidOperationException(
+                "Environment variable Localstack_SnsServiceUrl must be set so the fixture can create an SQS client for event verification.");
         }
 
-        public void Dispose()
+        return new AmazonSQSClient(new AmazonSQSConfig { ServiceURL = localstackUrl });
+    }
+
+    /// <inheritdoc cref="IDisposable.Dispose" />
+    public void Dispose()
+    {
+        DisposeAsync().AsTask().GetAwaiter().GetResult();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <inheritdoc cref="IAsyncDisposable.DisposeAsync" />
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+            return;
+
+        foreach (var verifier in _snsVerifiersByTopic.Values)
+            await verifier.DisposeAsync().ConfigureAwait(false);
+
+        _snsVerifiersByTopic.Clear();
+        _disposed = true;
+        GC.SuppressFinalize(this);
+    }
+
+    /// <inheritdoc />
+    public ISnsEventVerifier? GetSnsEventVerifier()
+    {
+        return _snsVerifiersByTopic.Count switch
         {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
+            0 => null,
+            1 => _snsVerifiersByTopic.Values.First(),
+            _ => throw new InvalidOperationException(
+                "Cannot infer which SnsEventVerifier to return because multiple topics are registered: " +
+                $"({string.Join(", ", _snsVerifiersByTopic.Keys.OrderBy(x => x, StringComparer.Ordinal))}). " +
+                "Call GetSnsEventVerifier(topicName) with the topic name used in CreateSnsTopic.")
+        };
+    }
 
-        private bool _disposed;
-        protected virtual void Dispose(bool disposing)
+    /// <inheritdoc />
+    public ISnsEventVerifier? GetSnsEventVerifier(string topicName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(topicName);
+
+        return _snsVerifiersByTopic.TryGetValue(topicName, out var verifier) ? verifier : null;
+    }
+
+    /// <inheritdoc />
+    public void PurgeAllQueueMessages() =>
+        PurgeAllQueueMessagesAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+
+    /// <inheritdoc />
+    public async Task PurgeAllQueueMessagesAsync()
+    {
+        foreach (var verifier in _snsVerifiersByTopic.Values)
+            await verifier.PurgeQueueMessages().ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class =>
+        CreateSnsTopicAsync<T>(topicName, topicArnEnvVarName, snsAttrs).ConfigureAwait(false).GetAwaiter().GetResult();
+
+    /// <inheritdoc />
+    public async Task CreateSnsTopicAsync<T>(string topicName, string topicArnEnvVarName, IReadOnlyDictionary<string, string>? snsAttrs = null) where T : class
+    {
+        ArgumentException.ThrowIfNullOrEmpty(topicName);
+        ArgumentException.ThrowIfNullOrEmpty(topicArnEnvVarName);
+
+        // Tear down any previous verifier for this topic before recreating AWS resources.
+        if (_snsVerifiersByTopic.Remove(topicName, out var existingVerifier))
+            await existingVerifier.DisposeAsync().ConfigureAwait(false);
+
+        Dictionary<string, string> attributes = snsAttrs is null ? [] : new(snsAttrs);
+
+        attributes["FifoTopic"] = "true";
+        attributes["ContentBasedDeduplication"] = "true";
+
+        var response = await SimpleNotificationService.CreateTopicAsync(new CreateTopicRequest
         {
-            if (disposing && !_disposed)
-            {
-                foreach (var verifier in _snsVerifers)
-                    verifier.Value.Dispose();
+            Name = topicName,
+            Attributes = attributes
+        }).ConfigureAwait(false);
 
-                _disposed = true;
-            }
-        }
+        var topicArn = response.TopicArn
+            ?? throw new InvalidOperationException($"CreateTopicAsync did not return a TopicArn for '{topicName}'.");
 
-        /// <summary>
-        /// Retrieves the SnsEventVerifier appropriate to the specified event type.
-        /// </summary>
-        /// <typeparam name="T">The type used for the event payload</typeparam>
-        /// <returns><see cref="ISnsEventVerifier"/> reference or null</returns>
-        public ISnsEventVerifier GetSnsEventVerifier<T>() where T : class
-        {
-            var name = typeof(T).Name;
-            return _snsVerifers.ContainsKey(name) ? _snsVerifers[name] : null;
-        }
+        Environment.SetEnvironmentVariable(topicArnEnvVarName, topicArn);
 
-        /// <summary>
-        /// Purges all messages from every queue used in each SnsEventVerifier.
-        /// </summary>
-        /// <returns>Task</returns>
-        public void PurgeAllQueueMessages()
-        {
-            foreach (var verifier in _snsVerifers)
-                verifier.Value.PurgeQueueMessages();
-        }
+        _snsVerifiersByTopic[topicName] = await SnsEventVerifier.CreateAsync(
+            AmazonSQS,
+            SimpleNotificationService,
+            topicArn,
+            QueueNameForTopic(topicName)).ConfigureAwait(false);
+    }
 
-        /// <summary>
-        /// Creates the required Sns topic in the configured Sns instance. 
-        /// Also creates an <see cref="SnsEventVerifier"/> for the topic.
-        /// </summary>
-        /// <typeparam name="T">The type used for the event payload</typeparam>
-        /// <param name="topicName">The topic name required</param>
-        /// <param name="topicArnEnvVarName">The name of the environment variable against which the created topic arn will be set.</param>
-        /// <param name="snsAttrs">(Optional) List of additional attributes to use in the topic creation.</param>
-        /// <returns>Task</returns>
-        /// <exception cref="System.ArgumentNullException">If the topicName or topicArnEnvVarName are not provided</exception>
-        public void CreateSnsTopic<T>(string topicName, string topicArnEnvVarName, Dictionary<string, string> snsAttrs = null) where T : class
-        {
-            if (string.IsNullOrEmpty(topicName)) throw new ArgumentNullException(nameof(topicName));
-            if (string.IsNullOrEmpty(topicArnEnvVarName)) throw new ArgumentNullException(nameof(topicArnEnvVarName));
+    private static string QueueNameForTopic(string topicName)
+    {
+        var baseName = topicName.EndsWith(".fifo", StringComparison.OrdinalIgnoreCase)
+            ? topicName[..^".fifo".Length]
+            : topicName;
 
-            snsAttrs = snsAttrs ?? new Dictionary<string, string>();
-            snsAttrs.Add("FifoTopic", "true");
-            snsAttrs.Add("ContentBasedDeduplication", "true");
-
-            var response = SimpleNotificationService.CreateTopicAsync(new CreateTopicRequest
-            {
-                Name = topicName,
-                Attributes = snsAttrs
-            }).Result;
-
-            Environment.SetEnvironmentVariable(topicArnEnvVarName, response.TopicArn);
-
-            _snsVerifers[typeof(T).Name] = (new SnsEventVerifier(AmazonSQS, SimpleNotificationService, response.TopicArn));
-        }
+        return $"test-messages-{baseName}.fifo";
     }
 }
