@@ -1,29 +1,38 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
+  <PropertyGroup Label="Targeting">
     <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Package Metadata">
     <RepositoryUrl>https://github.com/LBHackney-IT/lbh-core</RepositoryUrl>
     <Authors>London Borough of Hackney</Authors>
     <Company>London Borough of Hackney</Company>
     <Copyright>2021</Copyright>
     <Description>Common library providing Correlation, Logging Scope and Exception Handling Middleware for use in LBH Web API services.</Description>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Compilation">
     <NoWarn>S1066;S4457</NoWarn>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <WarningsAsErrors>Nullable</WarningsAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Packaging">
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
-  <ItemGroup>
+  <ItemGroup Label="Framework">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Label="Nuget Dependencies">
     <PackageReference Include="Hackney.Core.JWT" Version="1.87.0" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Label="Packaging">
     <None Include="README.md" Pack="true" PackagePath="" />
   </ItemGroup>
 
