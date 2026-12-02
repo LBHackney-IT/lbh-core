@@ -1,9 +1,7 @@
 ﻿using Microsoft.AspNetCore.Builder;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Hackney.Core.Middleware.CorrelationId
 {
-    [ExcludeFromCodeCoverage]
     public static class CorrelationIdMiddlewareExtensions
     {
         /// <summary>

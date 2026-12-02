@@ -2,13 +2,11 @@
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Threading.Tasks;
 
 namespace Hackney.Core.Middleware
 {
-    [ExcludeFromCodeCoverage]
     public sealed class BodyRewindMiddleware
     {
         private readonly RequestDelegate _next;
@@ -25,7 +23,6 @@ namespace Hackney.Core.Middleware
         }
     }
 
-    [ExcludeFromCodeCoverage]
     public static class BodyRewindExtensions
     {
         /// <summary>

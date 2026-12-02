@@ -2,7 +2,6 @@ using Hackney.Core.JWT;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 
 namespace Hackney.Core.Middleware.Logging
@@ -30,7 +29,6 @@ namespace Hackney.Core.Middleware.Logging
         }
     }
 
-    [ExcludeFromCodeCoverage]
     public static class LoggingScopeMiddlewareExtensions
     {
         /// <summary>

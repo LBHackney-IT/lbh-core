@@ -2,7 +2,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 
 namespace Hackney.Core.Middleware.Exception
@@ -15,7 +14,6 @@ namespace Hackney.Core.Middleware.Exception
         /// </summary>
         /// <param name="builder">The application builder</param>
         /// <returns>The application builder</returns>
-        [ExcludeFromCodeCoverage]
         public static IApplicationBuilder UseCustomExceptionHandler(this IApplicationBuilder app, ILogger logger)
         {
             return app.UseExceptionHandler(appError =>
