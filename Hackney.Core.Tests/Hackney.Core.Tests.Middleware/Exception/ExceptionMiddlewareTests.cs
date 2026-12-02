@@ -45,11 +45,9 @@ namespace Hackney.Core.Tests.Middleware.Exception
 
             var expected = new ExceptionResult(resultMessage, _traceId, _correlationId, statusCode).ToString();
             _httpContext.Response.Body.Position = 0;
-            using (StreamReader streamReader = new StreamReader(_httpContext.Response.Body))
-            {
-                string actual = await streamReader.ReadToEndAsync(TestContext.Current.CancellationToken);
-                expected.Should().Be(actual);
-            }
+            using var streamReader = new StreamReader(_httpContext.Response.Body);
+            string actual = await streamReader.ReadToEndAsync(TestContext.Current.CancellationToken);
+            expected.Should().Be(actual);
         }
 
         [Fact]
@@ -135,12 +133,10 @@ namespace Hackney.Core.Tests.Middleware.Exception
             httpContext.Response.ContentType.Should().Be("application/json");
             httpContext.Response.Body.Position = 0;
 
-            using (var reader = new StreamReader(httpContext.Response.Body))
-            {
-                var actual = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
-                var expected = new ExceptionResult(exMessage, _traceId, _correlationId, DEFAULTERRORCODE).ToString();
-                actual.Should().Be(expected);
-            }
+            using var reader = new StreamReader(httpContext.Response.Body);
+            var actual = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+            var expected = new ExceptionResult(exMessage, _traceId, _correlationId, DEFAULTERRORCODE).ToString();
+            actual.Should().Be(expected);
             _mockLogger.VerifyContains(LogLevel.Error, "Request failed.", Times.Once());
         }
 

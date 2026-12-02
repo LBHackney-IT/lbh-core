@@ -34,7 +34,7 @@ namespace Hackney.Core.Middleware.CorrelationId
                 return Task.CompletedTask;
             });
 
-            if (_next != null)
+            if (_next is not null)
                 await _next(context).ConfigureAwait(false);
         }
     }

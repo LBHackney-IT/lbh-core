@@ -25,11 +25,10 @@ namespace Hackney.Core.Middleware.Logging
             var authorizationHeader = context.Request.Headers.GetHeaderValue(HeaderNames.Authorization)?.Trim();
             var callerIdentity = ResolveCallerIdentity(tokenFactory, authorizationHeader);
 
-            using (logger.BeginScope("CorrelationId: {CorrelationId}; CallerIdentity: {CallerIdentity}", correlationId, callerIdentity))
-            {
-                if (_next != null)
-                    await _next(context).ConfigureAwait(false);
-            }
+            using var _ = logger.BeginScope("CorrelationId: {CorrelationId}; CallerIdentity: {CallerIdentity}", correlationId, callerIdentity);
+
+            if (_next is not null)
+                await _next(context).ConfigureAwait(false);
         }
 
         private static string? ResolveCallerIdentity(ITokenFactory tokenFactory, string? authorizationHeader)

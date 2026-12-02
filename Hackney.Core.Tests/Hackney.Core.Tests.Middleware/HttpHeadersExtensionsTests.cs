@@ -12,7 +12,7 @@ namespace Hackney.Core.Tests.Middleware
         private const string KEY = "someHeaderKey";
         private const string VALUE = "some value";
 
-        private readonly Mock<IHeaderDictionary> _mockHeaders = new Mock<IHeaderDictionary>();
+        private readonly Mock<IHeaderDictionary> _mockHeaders = new();
 
         private delegate void TryGetValueCallback(string key, out StringValues value);
 
@@ -102,7 +102,7 @@ namespace Hackney.Core.Tests.Middleware
         public void GetHeaderValue_ReturnsFirstValue_WhenHeaderHasMultipleValues()
         {
             // arrange
-            SetupTryGetValue(returns: true, new StringValues(new[] { VALUE, "val 2", "val 3" }));
+            SetupTryGetValue(returns: true, new StringValues([VALUE, "val 2", "val 3"]));
 
             // act
             var result = _mockHeaders.Object.GetHeaderValue(KEY);

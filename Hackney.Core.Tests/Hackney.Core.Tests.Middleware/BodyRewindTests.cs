@@ -42,18 +42,14 @@ public class BodyRewindTests
             ctx.Request.Body.CanSeek.Should().BeTrue();
 
             // leaveOpen: true prevents StreamReader from closing the request stream after the first read.
-            using (var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8, leaveOpen: true))
-            {
-                firstRead = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
-            }
+            using (var firstReader = new StreamReader(ctx.Request.Body, Encoding.UTF8, leaveOpen: true))
+                firstRead = await firstReader.ReadToEndAsync(TestContext.Current.CancellationToken);
 
             // Rewind to the start of the buffered stream — this would throw on a non-seekable stream.
             ctx.Request.Body.Position = 0;
 
-            using (var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8, leaveOpen: true))
-            {
-                secondRead = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
-            }
+            using var secondReader = new StreamReader(ctx.Request.Body, Encoding.UTF8, leaveOpen: true);
+            secondRead = await secondReader.ReadToEndAsync(TestContext.Current.CancellationToken);
         };
 
         var middleware = new BodyRewindMiddleware(next);
