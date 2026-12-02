@@ -14,9 +14,12 @@ namespace Hackney.Core.Tests.Middleware.Exception
         private readonly string _correlationId = Guid.NewGuid().ToString();
 
         [Fact]
-        public void ExceptionResultTestConstructorWithNoStatusCode()
+        public void Constructor_SetsDefaultStatusCode_WhenStatusCodeIsOmitted()
         {
+            // arrange & act
             var sut = new ExceptionResult(_errorMessage, _traceId, _correlationId);
+
+            // assert
             sut.CorrelationId.Should().Be(_correlationId);
             sut.Message.Should().Be(_errorMessage);
             sut.StatusCode.Should().Be(ExceptionResult.DefaultStatusCode);
@@ -26,9 +29,12 @@ namespace Hackney.Core.Tests.Middleware.Exception
         [Theory]
         [InlineData(200)]
         [InlineData(404)]
-        public void ExceptionResultTestConstructorWithStatusCode(int statusCode)
+        public void Constructor_SetsStatusCode_WhenStatusCodeIsProvided(int statusCode)
         {
+            // arrange & act
             var sut = new ExceptionResult(_errorMessage, _traceId, _correlationId, statusCode);
+
+            // assert
             sut.CorrelationId.Should().Be(_correlationId);
             sut.Message.Should().Be(_errorMessage);
             sut.StatusCode.Should().Be(statusCode);
@@ -36,16 +42,20 @@ namespace Hackney.Core.Tests.Middleware.Exception
         }
 
         [Fact]
-        public void ExceptionResultToStringTest()
+        public void ToString_SerializesToCamelCaseJson()
         {
+            // arrange
             var sut = new ExceptionResult(_errorMessage, _traceId, _correlationId);
-            var asJson = sut.ToString();
-
-            JsonSerializerSettings settings = new JsonSerializerSettings()
+            var settings = new JsonSerializerSettings()
             {
                 NullValueHandling = NullValueHandling.Ignore,
                 ContractResolver = new CamelCasePropertyNamesContractResolver()
             };
+
+            // act
+            var asJson = sut.ToString();
+
+            // assert
             sut.Should().BeEquivalentTo(JsonConvert.DeserializeObject<ExceptionResult>(asJson, settings));
         }
     }

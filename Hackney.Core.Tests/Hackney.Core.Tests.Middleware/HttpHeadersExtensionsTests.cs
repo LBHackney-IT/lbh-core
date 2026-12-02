@@ -15,66 +15,101 @@ namespace Hackney.Core.Tests.Middleware
 
         private readonly Mock<IHeaderDictionary> _mockHeaders = new Mock<IHeaderDictionary>();
 
-        [Fact]
-        public void GetHeaderValueTestNullHeaders()
+        private delegate void TryGetValueCallback(string key, out StringValues value);
+
+        private void SetupTryGetValue(bool returns, StringValues value = default)
         {
+            StringValues outVal;
+            _mockHeaders.Setup(x => x.TryGetValue(KEY, out outVal))
+                .Callback(new TryGetValueCallback((string _, out StringValues y) => y = value))
+                .Returns(returns);
+        }
+
+        [Fact]
+        public void GetHeaderValue_ThrowsArgumentNullException_WhenHeadersIsNull()
+        {
+            // arrange & act
             Func<string> func = () => HttpHeadersExtensions.GetHeaderValue(null, KEY);
+
+            // assert
             func.Should().Throw<ArgumentNullException>();
         }
 
         [Theory]
         [InlineData(null)]
         [InlineData("")]
-        public void GetHeaderValueTestInvalidKey(string key)
+        public void GetHeaderValue_ThrowsArgumentNullException_WhenKeyIsNullOrEmpty(string key)
         {
+            // arrange & act
             Func<string> func = () => _mockHeaders.Object.GetHeaderValue(key);
+
+            // assert
             func.Should().Throw<ArgumentNullException>();
         }
 
         [Fact]
-        public void GetHeaderValueTestKeyNotFoundReturnsNull()
+        public void GetHeaderValue_ReturnsNull_WhenKeyIsNotFound()
         {
-            StringValues outVal;
-            _mockHeaders.Setup(x => x.TryGetValue(KEY, out outVal)).Returns(false);
-            _mockHeaders.Object.GetHeaderValue(KEY).Should().BeNull();
+            // arrange
+            SetupTryGetValue(returns: false);
+
+            // act
+            var result = _mockHeaders.Object.GetHeaderValue(KEY);
+
+            // assert
+            result.Should().BeNull();
         }
 
         [Fact]
-        public void GetHeaderValueTestKeyFoundNullValue()
+        public void GetHeaderValue_ReturnsNull_WhenHeaderValueIsNull()
         {
-            StringValues outVal;
-            _mockHeaders.Setup(x => x.TryGetValue(KEY, out outVal)).Returns(true);
-            _mockHeaders.Object.GetHeaderValue(KEY).Should().BeNull();
+            // arrange
+            SetupTryGetValue(returns: true);
+
+            // act
+            var result = _mockHeaders.Object.GetHeaderValue(KEY);
+
+            // assert
+            result.Should().BeNull();
         }
 
         [Fact]
-        public void GetHeaderValueTestKeyFoundEmptyString()
+        public void GetHeaderValue_ReturnsEmptyString_WhenHeaderValueIsEmpty()
         {
-            StringValues outVal = new StringValues("");
-            _mockHeaders.Setup(x => x.TryGetValue(KEY, out outVal)).Returns(true);
-            _mockHeaders.Object.GetHeaderValue(KEY).Should().Be(string.Empty);
-        }
+            // arrange
+            SetupTryGetValue(returns: true, new StringValues(""));
 
-        delegate void SubmitCallback(string x, out StringValues y);
+            // act
+            var result = _mockHeaders.Object.GetHeaderValue(KEY);
 
-        [Fact]
-        public void GetHeaderValueTestKeyFoundSingleValue()
-        {
-            StringValues outVal;
-            _mockHeaders.Setup(x => x.TryGetValue(KEY, out outVal))
-                .Callback(new SubmitCallback((string x, out StringValues y) => y = new StringValues(VALUE)))
-                .Returns(true);
-            _mockHeaders.Object.GetHeaderValue(KEY).Should().Be(VALUE);
+            // assert
+            result.Should().Be(string.Empty);
         }
 
         [Fact]
-        public void GetHeaderValueTestKeyFoundManyValueReturnsFirst()
+        public void GetHeaderValue_ReturnsValue_WhenHeaderHasSingleValue()
         {
-            StringValues outVal;
-            _mockHeaders.Setup(x => x.TryGetValue(KEY, out outVal))
-                .Callback(new SubmitCallback((string x, out StringValues y) => y = new StringValues(new[] { VALUE, "val 2", "val 3" })))
-                .Returns(true);
-            _mockHeaders.Object.GetHeaderValue(KEY).Should().Be(VALUE);
+            // arrange
+            SetupTryGetValue(returns: true, new StringValues(VALUE));
+
+            // act
+            var result = _mockHeaders.Object.GetHeaderValue(KEY);
+
+            // assert
+            result.Should().Be(VALUE);
+        }
+
+        [Fact]
+        public void GetHeaderValue_ReturnsFirstValue_WhenHeaderHasMultipleValues()
+        {
+            // arrange
+            SetupTryGetValue(returns: true, new StringValues(new[] { VALUE, "val 2", "val 3" }));
+
+            // act
+            var result = _mockHeaders.Object.GetHeaderValue(KEY);
+
+            // assert
+            result.Should().Be(VALUE);
         }
     }
 }

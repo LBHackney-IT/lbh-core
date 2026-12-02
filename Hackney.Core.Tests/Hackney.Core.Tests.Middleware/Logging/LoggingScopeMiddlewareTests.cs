@@ -37,32 +37,41 @@ namespace Hackney.Core.Tests.Middleware.Logging
         [Theory]
         [InlineData(null)]
         [InlineData(Email)]
-        public async Task InvokeAsyncTestBeginsLoggingScope(string email)
+        public async Task InvokeAsync_BeginsLoggingScopeWithCorrelationIdAndEmail(string email)
         {
+            // arrange
             _token.Email = email;
             var sut = new LoggingScopeMiddleware(null);
+
+            // act
             await sut.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
 
+            // assert
             var expectedState = $"CorrelationId: {_correlationId}; UserEmail: {email ?? "(null)"}";
             _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
         }
 
         [Fact]
-        public async Task InvokeAsyncTestBeginsLoggingScopeWithNoToken()
+        public async Task InvokeAsync_BeginsLoggingScopeWithNullEmail_WhenNoTokenIsReturned()
         {
+            // arrange
             _mockTokenFactory.Setup(x => x.Create(_httpContext.Request.Headers, ITokenFactory.DefaultHeaderName)).Returns((Token)null);
             var sut = new LoggingScopeMiddleware(null);
+
+            // act
             await sut.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
 
+            // assert
             var expectedState = $"CorrelationId: {_correlationId}; UserEmail: (null)";
             _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
         }
 
         [Fact]
-        public async Task RequestDelegateCalled()
+        public async Task InvokeAsync_CallsNextDelegate()
         {
+            // arrange
             var requestDelegateCalled = false;
-            RequestDelegate next = (httpContext) =>
+            RequestDelegate next = _ =>
             {
                 requestDelegateCalled = true;
                 return Task.CompletedTask;
@@ -70,10 +79,10 @@ namespace Hackney.Core.Tests.Middleware.Logging
             var sut = new LoggingScopeMiddleware(next);
             var httpContext = new DefaultHttpContext();
 
-            // Act
+            // act
             await sut.InvokeAsync(httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
 
-            // Assert
+            // assert
             requestDelegateCalled.Should().BeTrue();
         }
     }

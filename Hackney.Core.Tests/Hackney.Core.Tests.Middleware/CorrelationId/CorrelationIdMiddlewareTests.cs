@@ -13,42 +13,51 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
 {
     public class CorrelationIdMiddlewareTests
     {
-        [Fact]
-        public async Task DoesNotReplaceCorrelationIdIfOneExists()
+        private static (DefaultHttpContext Context, DummyResponseFeature Feature, RequestDelegate Next) CreateContextWithResponseFeature()
         {
-            // Arrange
+            var feature = new DummyResponseFeature();
+            var httpContext = new DefaultHttpContext();
+            httpContext.Features.Set<IHttpResponseFeature>(feature);
+            RequestDelegate next = async _ => await feature.InvokeCallBack().ConfigureAwait(false);
+            return (httpContext, feature, next);
+        }
+
+        [Fact]
+        public async Task InvokeAsync_PreservesCorrelationId_WhenHeaderAlreadyExists()
+        {
+            // arrange
             var sut = new CorrelationIdMiddleware(null);
             var httpContext = new DefaultHttpContext();
             var headerValue = "123";
-
             httpContext.Request.Headers.Add(HeaderConstants.CorrelationId, headerValue);
 
-            // Act
+            // act
             await sut.InvokeAsync(httpContext).ConfigureAwait(false);
 
-            // Assert
+            // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().BeEquivalentTo(headerValue);
         }
 
         [Fact]
-        public async Task AddsCorrelationIdIfOneDoesNotExist()
+        public async Task InvokeAsync_AddsCorrelationId_WhenHeaderIsMissing()
         {
-            // Arrange
+            // arrange
             var sut = new CorrelationIdMiddleware(null);
             var httpContext = new DefaultHttpContext();
 
-            // Act
+            // act
             await sut.InvokeAsync(httpContext).ConfigureAwait(false);
 
-            // Assert
+            // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
         }
 
         [Fact]
-        public async Task RequestDelegateCalled()
+        public async Task InvokeAsync_CallsNextDelegate()
         {
+            // arrange
             var requestDelegateCalled = false;
-            RequestDelegate next = (httpContext) =>
+            RequestDelegate next = _ =>
             {
                 requestDelegateCalled = true;
                 return Task.CompletedTask;
@@ -56,71 +65,58 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var sut = new CorrelationIdMiddleware(next);
             var httpContext = new DefaultHttpContext();
 
-            // Act
+            // act
             await sut.InvokeAsync(httpContext).ConfigureAwait(false);
 
-            // Assert
+            // assert
             requestDelegateCalled.Should().BeTrue();
         }
 
         [Fact]
-        public async Task AddsCorrelationIdToResponse()
+        public async Task InvokeAsync_AddsCorrelationIdToResponse_WhenResponseHeaderIsMissing()
         {
-            // Arrange
-            var feature = new DummyResponseFeature();
-            var httpContext = new DefaultHttpContext();
-            httpContext.Features.Set<IHttpResponseFeature>(feature);
-            RequestDelegate next = async (ctx) =>
-            {
-                await feature.InvokeCallBack().ConfigureAwait(false);
-            };
+            // arrange
+            var (httpContext, _, next) = CreateContextWithResponseFeature();
             var sut = new CorrelationIdMiddleware(next);
 
-            // Act
+            // act
             await sut.InvokeAsync(httpContext).ConfigureAwait(false);
 
-            // Assert
+            // assert
             var response = httpContext.Response;
             response.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
         }
 
         [Fact]
-        public async Task DoesNotOverwriteCorrelationIdInResponseIfAlreadyPresent()
+        public async Task InvokeAsync_PreservesResponseCorrelationId_WhenResponseHeaderAlreadyExists()
         {
-            // Arrange
+            // arrange
             var existingResponseCorrelationId = "existing-response-id";
-            var feature = new DummyResponseFeature();
-            var httpContext = new DefaultHttpContext();
-            httpContext.Features.Set<IHttpResponseFeature>(feature);
+            var (httpContext, _, next) = CreateContextWithResponseFeature();
             httpContext.Response.Headers.Add(HeaderConstants.CorrelationId, existingResponseCorrelationId);
-            RequestDelegate next = async (ctx) =>
-            {
-                await feature.InvokeCallBack().ConfigureAwait(false);
-            };
             var sut = new CorrelationIdMiddleware(next);
 
-            // Act
+            // act
             await sut.InvokeAsync(httpContext).ConfigureAwait(false);
 
-            // Assert
+            // assert
             httpContext.Response.Headers[HeaderConstants.CorrelationId].ToString().Should().Be(existingResponseCorrelationId);
         }
 
         [Fact]
-        public async Task UseCorrelationIdRegistersMiddleware()
+        public async Task UseCorrelationId_RegistersMiddleware()
         {
-            // Arrange
+            // arrange
             var services = new ServiceCollection().BuildServiceProvider();
             var app = new ApplicationBuilder(services);
             app.UseCorrelationId();
             app.Run(_ => Task.CompletedTask);
-
             var httpContext = new DefaultHttpContext();
 
-            // Act
+            // act
             await app.Build()(httpContext).ConfigureAwait(false);
 
-            // Assert
+            // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
         }
     }

@@ -53,44 +53,44 @@ namespace Hackney.Core.Tests.Middleware.Exception
         }
 
         [Fact]
-        public async Task HandleExceptionsTestNoExceptionHandlerWritesResponse()
+        public async Task HandleExceptions_WritesDefaultErrorResponse_WhenNoExceptionHandlerFeaturePresent()
         {
-            // Arrange
+            // arrange
             _httpContext.Features.Set<IExceptionHandlerFeature>(null);
 
-            // Act
+            // act
             await ExceptionMiddlewareExtensions.HandleExceptions(_httpContext, _mockLogger.Object)
                                                .ConfigureAwait(false);
 
-            // Assert
+            // assert
             await VerifyResponse().ConfigureAwait(false);
         }
 
         [Fact]
-        public async Task HandleExceptionsTestWithHandlerButNoExceptionWritesResponse()
+        public async Task HandleExceptions_WritesDefaultErrorResponseAndLogsError_WhenFeatureHasNoException()
         {
-            // Act
+            // act
             await ExceptionMiddlewareExtensions.HandleExceptions(_httpContext, _mockLogger.Object)
                                                .ConfigureAwait(false);
 
-            // Assert
+            // assert
             await VerifyResponse().ConfigureAwait(false);
             _mockLogger.VerifyExact(LogLevel.Error, "Request failed.", Times.Once());
         }
 
         [Fact]
-        public async Task HandleExceptionsTestWithHandlerWithExceptionWritesResponse()
+        public async Task HandleExceptions_WritesExceptionMessageAndLogsError_WhenFeatureHasException()
         {
-            // Arrange
+            // arrange
             var exMessage = "This is an exception";
             var exception = new System.Exception(exMessage);
             _mockExHandlerFeature.SetupGet(x => x.Error).Returns(exception);
 
-            // Act
+            // act
             await ExceptionMiddlewareExtensions.HandleExceptions(_httpContext, _mockLogger.Object)
                                                .ConfigureAwait(false);
 
-            // Assert
+            // assert
             await VerifyResponse(exMessage).ConfigureAwait(false);
             _mockLogger.VerifyContains(LogLevel.Error, "Request failed.", Times.Once());
         }
