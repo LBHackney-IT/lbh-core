@@ -28,7 +28,7 @@
   </ItemGroup>
 
   <ItemGroup Label="Nuget Dependencies">
-    <PackageReference Include="Hackney.Core.JWT" Version="1.87.0" />
+    <PackageReference Include="Hackney.Core.JWT" Version="3.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Packaging">

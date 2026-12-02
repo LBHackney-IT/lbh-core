@@ -2,6 +2,7 @@ using Hackney.Core.JWT;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using Microsoft.Net.Http.Headers;
 
 namespace Hackney.Core.Middleware.Logging
 {
@@ -21,14 +22,28 @@ namespace Hackney.Core.Middleware.Logging
             ArgumentNullException.ThrowIfNull(logger);
 
             var correlationId = context.Request.Headers.GetHeaderValue(HeaderConstants.CorrelationId);
-            var token = tokenFactory.Create(context.Request.Headers);
-            var userEmail = token?.Email;
+            var authorizationHeader = context.Request.Headers.GetHeaderValue(HeaderNames.Authorization)?.Trim();
+            var callerIdentity = ResolveCallerIdentity(tokenFactory, authorizationHeader);
 
-            using (logger.BeginScope("CorrelationId: {CorrelationId}; UserEmail: {UserEmail}", correlationId, userEmail))
+            using (logger.BeginScope("CorrelationId: {CorrelationId}; CallerIdentity: {CallerIdentity}", correlationId, callerIdentity))
             {
                 if (_next != null)
                     await _next(context).ConfigureAwait(false);
             }
+        }
+
+        private static string? ResolveCallerIdentity(ITokenFactory tokenFactory, string? authorizationHeader)
+        {
+            if (string.IsNullOrWhiteSpace(authorizationHeader))
+                return null;
+
+            return tokenFactory.IdentifyHackneyToken(authorizationHeader) switch
+            {
+                HackneyTokenType.User => tokenFactory.DecodeStandardToken(authorizationHeader)?.Email,
+                HackneyTokenType.MachineLegacy => tokenFactory.Decode<LegacyMachineToken>(authorizationHeader)?.Id,
+                HackneyTokenType.CognitoM2M => tokenFactory.DecodeCognitoM2MToken(authorizationHeader)?.ClientId,
+                _ => null
+            };
         }
     }
 

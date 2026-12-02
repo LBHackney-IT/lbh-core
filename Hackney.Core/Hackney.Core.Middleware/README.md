@@ -63,7 +63,13 @@ namespace SomeApi
 
 ## Logging scope middleware
 
-Opens a logging scope for each request that includes the correlation id and, when present, the caller's email from the `Authorization` JWT (decoded via `Hackney.Core.JWT` `ITokenFactory`). Other log statements in that request then carry this data without repeating it.
+Opens a logging scope for each request that includes the correlation id (`CorrelationId`) and, when an `Authorization` JWT is present, the caller identity (`CallerIdentity`) decoded via `Hackney.Core.JWT` `ITokenFactory`:
+
+- **User token:** `Email`
+- **Legacy machine token:** `Id`
+- **Cognito M2M token:** `ClientId`
+
+Other log statements in that request then carry this data without repeating it.
 
 Requires `ITokenFactory` to be registered (for example with `services.AddTokenFactory()` from `Hackney.Core.JWT`).
 
