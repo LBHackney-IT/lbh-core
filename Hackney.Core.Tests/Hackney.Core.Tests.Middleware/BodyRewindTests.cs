@@ -45,7 +45,7 @@ public class BodyRewindTests
             // leaveOpen: true prevents StreamReader from closing the request stream after the first read.
             using (var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8, leaveOpen: true))
             {
-                firstRead = await reader.ReadToEndAsync().ConfigureAwait(false);
+                firstRead = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
             }
 
             // Rewind to the start of the buffered stream — this would throw on a non-seekable stream.
@@ -53,7 +53,7 @@ public class BodyRewindTests
 
             using (var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8, leaveOpen: true))
             {
-                secondRead = await reader.ReadToEndAsync().ConfigureAwait(false);
+                secondRead = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
             }
         };
 
@@ -63,7 +63,7 @@ public class BodyRewindTests
         httpContext.Request.Body.CanSeek.Should().BeFalse();
 
         // act
-        await middleware.Invoke(httpContext).ConfigureAwait(false);
+        await middleware.Invoke(httpContext);
 
         // assert
         nextCalled.Should().BeTrue();
@@ -91,7 +91,7 @@ public class BodyRewindTests
         Func<Task> act = () => middleware.Invoke(null!);
 
         // assert
-        await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+        await act.Should().ThrowAsync<ArgumentNullException>();
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class BodyRewindTests
         httpContext.Request.Body.CanSeek.Should().BeFalse();
 
         // act
-        await requestPipeline(httpContext).ConfigureAwait(false);
+        await requestPipeline(httpContext);
 
         // assert
         canSeekInNext.Should().BeTrue();

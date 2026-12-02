@@ -17,7 +17,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var feature = new DummyResponseFeature();
             var httpContext = new DefaultHttpContext();
             httpContext.Features.Set<IHttpResponseFeature>(feature);
-            RequestDelegate next = async _ => await feature.InvokeCallBack().ConfigureAwait(false);
+            RequestDelegate next = async _ => await feature.InvokeCallBack();
             return (httpContext, feature, next);
         }
 
@@ -31,7 +31,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             httpContext.Request.Headers.Add(HeaderConstants.CorrelationId, headerValue);
 
             // act
-            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext);
 
             // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().BeEquivalentTo(headerValue);
@@ -45,7 +45,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var httpContext = new DefaultHttpContext();
 
             // act
-            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext);
 
             // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
@@ -65,7 +65,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var httpContext = new DefaultHttpContext();
 
             // act
-            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext);
 
             // assert
             requestDelegateCalled.Should().BeTrue();
@@ -79,7 +79,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var middleware = new CorrelationIdMiddleware(next);
 
             // act
-            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext);
 
             // assert
             var response = httpContext.Response;
@@ -96,7 +96,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var middleware = new CorrelationIdMiddleware(next);
 
             // act
-            await middleware.InvokeAsync(httpContext).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext);
 
             // assert
             httpContext.Response.Headers[HeaderConstants.CorrelationId].ToString().Should().Be(existingResponseCorrelationId);
@@ -116,7 +116,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var httpContext = new DefaultHttpContext();
 
             // act
-            await requestPipeline(httpContext).ConfigureAwait(false);
+            await requestPipeline(httpContext);
 
             // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
@@ -132,7 +132,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             Func<Task> act = () => middleware.InvokeAsync(null!);
 
             // assert
-            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+            await act.Should().ThrowAsync<ArgumentNullException>();
         }
 
         [Fact]

@@ -48,7 +48,7 @@ namespace Hackney.Core.Tests.Middleware.Exception
             _httpContext.Response.Body.Position = 0;
             using (StreamReader streamReader = new StreamReader(_httpContext.Response.Body))
             {
-                string actual = await streamReader.ReadToEndAsync().ConfigureAwait(false);
+                string actual = await streamReader.ReadToEndAsync(TestContext.Current.CancellationToken);
                 expected.Should().Be(actual);
             }
         }
@@ -61,10 +61,10 @@ namespace Hackney.Core.Tests.Middleware.Exception
 
             // act
             await ExceptionMiddlewareExtensions.HandleExceptions(_httpContext, _mockLogger.Object)
-                                               .ConfigureAwait(false);
+;
 
             // assert
-            await VerifyResponse().ConfigureAwait(false);
+            await VerifyResponse();
         }
 
         [Fact]
@@ -72,10 +72,10 @@ namespace Hackney.Core.Tests.Middleware.Exception
         {
             // act
             await ExceptionMiddlewareExtensions.HandleExceptions(_httpContext, _mockLogger.Object)
-                                               .ConfigureAwait(false);
+;
 
             // assert
-            await VerifyResponse().ConfigureAwait(false);
+            await VerifyResponse();
             _mockLogger.VerifyExact(LogLevel.Error, "Request failed.", Times.Once());
         }
 
@@ -89,10 +89,10 @@ namespace Hackney.Core.Tests.Middleware.Exception
 
             // act
             await ExceptionMiddlewareExtensions.HandleExceptions(_httpContext, _mockLogger.Object)
-                                               .ConfigureAwait(false);
+;
 
             // assert
-            await VerifyResponse(exMessage).ConfigureAwait(false);
+            await VerifyResponse(exMessage);
             _mockLogger.VerifyContains(LogLevel.Error, "Request failed.", Times.Once());
         }
 
@@ -128,7 +128,7 @@ namespace Hackney.Core.Tests.Middleware.Exception
             httpContext.Response.Body = new MemoryStream();
 
             // act
-            await requestPipeline(httpContext).ConfigureAwait(false);
+            await requestPipeline(httpContext);
 
             // assert
             httpContext.Response.StatusCode.Should().Be(DEFAULTERRORCODE);
@@ -137,7 +137,7 @@ namespace Hackney.Core.Tests.Middleware.Exception
 
             using (var reader = new StreamReader(httpContext.Response.Body))
             {
-                var actual = await reader.ReadToEndAsync().ConfigureAwait(false);
+                var actual = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
                 var expected = new ExceptionResult(exMessage, _traceId, _correlationId, DEFAULTERRORCODE).ToString();
                 actual.Should().Be(expected);
             }
@@ -163,7 +163,7 @@ namespace Hackney.Core.Tests.Middleware.Exception
             var httpContext = new DefaultHttpContext();
 
             // act
-            await requestPipeline(httpContext).ConfigureAwait(false);
+            await requestPipeline(httpContext);
 
             // assert
             terminalCalled.Should().BeTrue();
@@ -211,7 +211,7 @@ namespace Hackney.Core.Tests.Middleware.Exception
             Func<Task> act = () => ExceptionMiddlewareExtensions.HandleExceptions(null!, _mockLogger.Object);
 
             // assert
-            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+            await act.Should().ThrowAsync<ArgumentNullException>();
         }
 
         [Fact]
@@ -221,7 +221,7 @@ namespace Hackney.Core.Tests.Middleware.Exception
             Func<Task> act = () => ExceptionMiddlewareExtensions.HandleExceptions(_httpContext, null!);
 
             // assert
-            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+            await act.Should().ThrowAsync<ArgumentNullException>();
         }
     }
 }

@@ -45,7 +45,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
             var middleware = new LoggingScopeMiddleware(null);
 
             // act
-            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
+            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
 
             // assert
             var expectedState = $"CorrelationId: {_correlationId}; UserEmail: {email ?? "(null)"}";
@@ -60,7 +60,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
             var middleware = new LoggingScopeMiddleware(null);
 
             // act
-            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
+            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
 
             // assert
             var expectedState = $"CorrelationId: {_correlationId}; UserEmail: (null)";
@@ -81,7 +81,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
             var httpContext = new DefaultHttpContext();
 
             // act
-            await middleware.InvokeAsync(httpContext, _mockTokenFactory.Object, _mockLogger.Object).ConfigureAwait(false);
+            await middleware.InvokeAsync(httpContext, _mockTokenFactory.Object, _mockLogger.Object);
 
             // assert
             requestDelegateCalled.Should().BeTrue();
@@ -107,7 +107,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
             _httpContext.RequestServices = serviceProvider;
 
             // act
-            await requestPipeline(_httpContext).ConfigureAwait(false);
+            await requestPipeline(_httpContext);
 
             // assert
             var expectedState = $"CorrelationId: {_correlationId}; UserEmail: {Email}";
@@ -124,7 +124,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
             Func<Task> act = () => middleware.InvokeAsync(null!, _mockTokenFactory.Object, _mockLogger.Object);
 
             // assert
-            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+            await act.Should().ThrowAsync<ArgumentNullException>();
         }
 
         [Fact]
@@ -137,7 +137,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
             Func<Task> act = () => middleware.InvokeAsync(_httpContext, null!, _mockLogger.Object);
 
             // assert
-            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+            await act.Should().ThrowAsync<ArgumentNullException>();
         }
 
         [Fact]
@@ -150,7 +150,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
             Func<Task> act = () => middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, null!);
 
             // assert
-            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+            await act.Should().ThrowAsync<ArgumentNullException>();
         }
 
         [Fact]
