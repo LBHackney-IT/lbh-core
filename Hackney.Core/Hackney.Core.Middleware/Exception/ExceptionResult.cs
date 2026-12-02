@@ -1,5 +1,5 @@
-﻿using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
+﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Hackney.Core.Middleware.Exception
 {
@@ -7,10 +7,10 @@ namespace Hackney.Core.Middleware.Exception
     {
         public const int DefaultStatusCode = 500;
 
-        private static JsonSerializerSettings _settings = new JsonSerializerSettings()
+        private static readonly JsonSerializerOptions _options = new()
         {
-            NullValueHandling = NullValueHandling.Ignore,
-            ContractResolver = new CamelCasePropertyNamesContractResolver()
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
         };
 
         public ExceptionResult(string message, string traceId, string? correlationId, int statusCode = DefaultStatusCode)
@@ -31,7 +31,7 @@ namespace Hackney.Core.Middleware.Exception
 
         public override string ToString()
         {
-            return JsonConvert.SerializeObject(this, _settings);
+            return JsonSerializer.Serialize(this, _options);
         }
     }
 }

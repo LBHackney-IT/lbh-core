@@ -1,7 +1,6 @@
 ﻿using AwesomeAssertions;
 using Hackney.Core.Middleware.Exception;
-using Newtonsoft.Json;
-using Newtonsoft.Json.Serialization;
+using System.Text.Json;
 using Xunit;
 
 namespace Hackney.Core.Tests.Middleware.Exception
@@ -45,17 +44,16 @@ namespace Hackney.Core.Tests.Middleware.Exception
         {
             // arrange
             var exceptionResult = new ExceptionResult(_errorMessage, _traceId, _correlationId);
-            var settings = new JsonSerializerSettings()
+            var options = new JsonSerializerOptions
             {
-                NullValueHandling = NullValueHandling.Ignore,
-                ContractResolver = new CamelCasePropertyNamesContractResolver()
+                PropertyNameCaseInsensitive = true
             };
 
             // act
             var asJson = exceptionResult.ToString();
 
             // assert
-            exceptionResult.Should().BeEquivalentTo(JsonConvert.DeserializeObject<ExceptionResult>(asJson, settings));
+            exceptionResult.Should().BeEquivalentTo(JsonSerializer.Deserialize<ExceptionResult>(asJson, options));
         }
 
         [Fact]
