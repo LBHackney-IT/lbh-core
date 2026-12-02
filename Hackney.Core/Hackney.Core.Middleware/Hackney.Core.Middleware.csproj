@@ -9,6 +9,7 @@
     <Description>Common library providing Correlation, Logging Scope and Exception Handling Middleware for use in LBH Web API services.</Description>
     <NoWarn>S1066;S4457</NoWarn>
     <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
     <WarningsAsErrors>Nullable</WarningsAsErrors>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <PackageReadmeFile>README.md</PackageReadmeFile>

@@ -10,10 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using Moq;
-using System;
 using System.Diagnostics;
-using System.IO;
-using System.Threading.Tasks;
 using Xunit;
 
 namespace Hackney.Core.Tests.Middleware.Exception

@@ -3,7 +3,6 @@ using Hackney.Core.Middleware;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
 using Moq;
-using System;
 using Xunit;
 
 namespace Hackney.Core.Tests.Middleware

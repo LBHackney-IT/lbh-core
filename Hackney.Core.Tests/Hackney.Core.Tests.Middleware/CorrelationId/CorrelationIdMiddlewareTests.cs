@@ -1,6 +1,4 @@
-﻿using System;
-using System.Threading.Tasks;
-using FluentAssertions;
+﻿using FluentAssertions;
 using Hackney.Core.Middleware;
 using Hackney.Core.Middleware.CorrelationId;
 using Microsoft.AspNetCore.Builder;

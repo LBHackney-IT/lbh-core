@@ -2,7 +2,6 @@
 using Hackney.Core.Middleware.Exception;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
-using System;
 using Xunit;
 
 namespace Hackney.Core.Tests.Middleware.Exception

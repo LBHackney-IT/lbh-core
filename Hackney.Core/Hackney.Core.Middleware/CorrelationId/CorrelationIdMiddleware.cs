@@ -1,7 +1,5 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
-using System;
-using System.Threading.Tasks;
 
 namespace Hackney.Core.Middleware.CorrelationId
 {

@@ -1,8 +1,5 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
-using System;
-using System.IO;
-using System.Threading.Tasks;
 
 namespace Hackney.Core.Tests.Middleware
 {

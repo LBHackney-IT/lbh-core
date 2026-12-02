@@ -4,10 +4,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Builder.Internal;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using System;
-using System.IO;
 using System.Text;
-using System.Threading.Tasks;
 using Xunit;
 
 namespace Hackney.Core.Tests.Middleware;
