@@ -99,18 +99,23 @@ namespace Hackney.Core.Tests.Middleware.Exception
             _mockLogger.VerifyContains(LogLevel.Error, "Request failed.", Times.Once());
         }
 
-        [Fact]
-        public async Task UseCustomExceptionHandler_WritesErrorResponseAndLogsError_WhenPipelineThrows()
+        private ApplicationBuilder CreateExceptionHandlerApp(DiagnosticListener diagnosticListener)
         {
-            // arrange
             var services = new ServiceCollection();
             services.AddLogging();
-
-            using var diagnosticListener = new DiagnosticListener("Test");
             services.AddSingleton<DiagnosticSource>(diagnosticListener);
 
             var app = new ApplicationBuilder(services.BuildServiceProvider());
             app.UseCustomExceptionHandler(_mockLogger.Object);
+            return app;
+        }
+
+        [Fact]
+        public async Task UseCustomExceptionHandler_WritesErrorResponseAndLogsError_WhenPipelineThrows()
+        {
+            // arrange
+            using var diagnosticListener = new DiagnosticListener("Test");
+            var app = CreateExceptionHandlerApp(diagnosticListener);
 
             // Register a terminal middleware that throws when the pipeline executes.
             var exMessage = "Unhandled pipeline exception";
@@ -140,6 +145,39 @@ namespace Hackney.Core.Tests.Middleware.Exception
                 actual.Should().Be(expected);
             }
             _mockLogger.VerifyContains(LogLevel.Error, "Request failed.", Times.Once());
+        }
+
+        [Fact]
+        public async Task UseCustomExceptionHandler_PassesThrough_WhenPipelineDoesNotThrow()
+        {
+            // arrange
+            using var diagnosticListener = new DiagnosticListener("Test");
+            var app = CreateExceptionHandlerApp(diagnosticListener);
+
+            // Register a terminal middleware that succeeds without throwing.
+            var terminalCalled = false;
+            app.Run(_ =>
+            {
+                terminalCalled = true;
+                return Task.CompletedTask;
+            });
+
+            RequestDelegate requestPipeline = app.Build();
+            var httpContext = new DefaultHttpContext();
+
+            // act
+            await requestPipeline(httpContext).ConfigureAwait(false);
+
+            // assert
+            terminalCalled.Should().BeTrue();
+            httpContext.Response.StatusCode.Should().Be(200);
+
+            _mockLogger.Verify(x => x.Log(
+                LogLevel.Error,
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.IsAny<System.Exception>(),
+                It.IsAny<Func<It.IsAnyType, System.Exception, string>>()), Times.Never);
         }
     }
 }

@@ -4,20 +4,12 @@ Unit tests for [Hackney.Core.Middleware](../../Hackney.Core/Hackney.Core.Middlew
 
 | Area | What it covers |
 | --- | --- |
-| `CorrelationId/CorrelationIdMiddlewareTests` | Adds a missing `x-correlation-id`, preserves an existing one, and writes it to the response. |
-| `Exception/ExceptionMiddlewareTests` | `HandleExceptions` logging and the standard JSON error body. |
+| `BodyRewindTests` | `BodyRewindMiddleware` request-body buffering and `EnableRequestBodyRewind` registration / null guard. |
+| `CorrelationId/CorrelationIdMiddlewareTests` | Adds a missing `x-correlation-id`, preserves an existing request/response header, writes it to the response, and registers via `UseCorrelationId`. |
+| `Exception/ExceptionMiddlewareTests` | `UseCustomExceptionHandler` pipeline registration and `HandleExceptions` logging and standard JSON error body. |
 | `Exception/ExceptionResultTests` | Serialisation of `ExceptionResult`. |
-| `Logging/LoggingScopeMiddlewareTests` | Logging scope contents (correlation id and user email) and that the next delegate runs. |
+| `Logging/LoggingScopeMiddlewareTests` | Logging scope contents (correlation id and user email), next delegate invocation, and registration via `UseLoggingScope`. |
 | `HttpHeadersExtensionsTests` | `GetHeaderValue` null/missing/empty/single/multi-value behaviour. |
-
-## Gaps
-
-These package surfaces are currently marked `[ExcludeFromCodeCoverage]` and still need tests:
-
-- `BodyRewindMiddleware` / `EnableRequestBodyRewind`
-- `UseCorrelationId`
-- `UseCustomExceptionHandler`
-- `UseLoggingScope`
 
 ## Run the tests
 
