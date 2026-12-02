@@ -80,6 +80,14 @@ services:
       secrets:
         - LBHPACKAGESTOKEN
 
+  hackney-core-testing-sns-test:
+    image: hackney-core-testing-sns-test
+    build:
+      context: .
+      dockerfile: Hackney.Core.Tests/Hackney.Core.Tests.Testing.Sns/Dockerfile
+      secrets:
+        - LBHPACKAGESTOKEN
+
   hackney-core-validation-test:
     image: hackney-core-validation-test
     build:

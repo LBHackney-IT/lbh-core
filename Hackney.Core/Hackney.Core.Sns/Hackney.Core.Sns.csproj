@@ -6,8 +6,8 @@
 
   <PropertyGroup Label="Package Metadata">
     <RepositoryUrl>https://github.com/LBHackney-IT/lbh-core</RepositoryUrl>
-    <Authors>London Borough of Hackney Council</Authors>
-    <Company>London Borough of Hackney Council</Company>
+    <Authors>London Borough of Hackney</Authors>
+    <Company>London Borough of Hackney</Company>
     <Copyright>2021</Copyright>
     <Description>Common library to support usage of the AWS Simple Notification Service in LBH Web API services.</Description>
   </PropertyGroup>

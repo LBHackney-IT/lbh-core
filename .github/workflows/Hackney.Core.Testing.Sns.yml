@@ -10,7 +10,7 @@ on:
       - '**'
     paths:
       - 'Hackney.Core/Hackney.Core.Testing/Hackney.Core.Testing.Sns/**'
-      - '!Hackney.Core/Hackney.Core.Testing/Hackney.Core.Testing.Sns/**/*.md'
+      - 'Hackney.Core.Tests/Hackney.Core.Tests.Testing.Sns/**'
 
 jobs:
   call:
@@ -20,8 +20,9 @@ jobs:
       pack_project: Hackney.Core.Testing.Sns
       package_name: Hackney.Core.Testing.Sns
       publish_dir: Hackney.Core/Hackney.Core.Testing/Hackney.Core.Testing.Sns/bin/Release
-      docker_service: ""
+      docker_service: hackney-core-testing-sns-test
       format_root: Hackney.Core/Hackney.Core.Testing
-      skip_tests: true
+      skip_tests: false
+      dotnet_version: 10.0.x
     secrets:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
