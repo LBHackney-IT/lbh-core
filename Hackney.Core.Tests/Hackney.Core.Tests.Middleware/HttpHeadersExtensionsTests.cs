@@ -5,110 +5,109 @@ using Microsoft.Extensions.Primitives;
 using Moq;
 using Xunit;
 
-namespace Hackney.Core.Tests.Middleware
+namespace Hackney.Core.Tests.Middleware;
+
+public class HttpHeadersExtensionsTests
 {
-    public class HttpHeadersExtensionsTests
+    private const string KEY = "someHeaderKey";
+    private const string VALUE = "some value";
+
+    private readonly Mock<IHeaderDictionary> _mockHeaders = new();
+
+    private delegate void TryGetValueCallback(string key, out StringValues value);
+
+    private void SetupTryGetValue(bool returns, StringValues value = default)
     {
-        private const string KEY = "someHeaderKey";
-        private const string VALUE = "some value";
+        StringValues outVal;
+        _mockHeaders.Setup(x => x.TryGetValue(KEY, out outVal))
+            .Callback(new TryGetValueCallback((string _, out StringValues y) => y = value))
+            .Returns(returns);
+    }
 
-        private readonly Mock<IHeaderDictionary> _mockHeaders = new();
+    [Fact]
+    public void GetHeaderValue_ThrowsArgumentNullException_WhenHeadersIsNull()
+    {
+        // arrange & act
+        Func<string?> func = () => HttpHeadersExtensions.GetHeaderValue(null!, KEY);
 
-        private delegate void TryGetValueCallback(string key, out StringValues value);
+        // assert
+        func.Should().Throw<ArgumentNullException>();
+    }
 
-        private void SetupTryGetValue(bool returns, StringValues value = default)
-        {
-            StringValues outVal;
-            _mockHeaders.Setup(x => x.TryGetValue(KEY, out outVal))
-                .Callback(new TryGetValueCallback((string _, out StringValues y) => y = value))
-                .Returns(returns);
-        }
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void GetHeaderValue_ThrowsArgumentNullException_WhenKeyIsNullOrEmpty(string? key)
+    {
+        // arrange & act
+        Func<string?> func = () => _mockHeaders.Object.GetHeaderValue(key!);
 
-        [Fact]
-        public void GetHeaderValue_ThrowsArgumentNullException_WhenHeadersIsNull()
-        {
-            // arrange & act
-            Func<string?> func = () => HttpHeadersExtensions.GetHeaderValue(null!, KEY);
+        // assert
+        func.Should().Throw<ArgumentNullException>();
+    }
 
-            // assert
-            func.Should().Throw<ArgumentNullException>();
-        }
+    [Fact]
+    public void GetHeaderValue_ReturnsNull_WhenKeyIsNotFound()
+    {
+        // arrange
+        SetupTryGetValue(returns: false);
 
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        public void GetHeaderValue_ThrowsArgumentNullException_WhenKeyIsNullOrEmpty(string? key)
-        {
-            // arrange & act
-            Func<string?> func = () => _mockHeaders.Object.GetHeaderValue(key!);
+        // act
+        var result = _mockHeaders.Object.GetHeaderValue(KEY);
 
-            // assert
-            func.Should().Throw<ArgumentNullException>();
-        }
+        // assert
+        result.Should().BeNull();
+    }
 
-        [Fact]
-        public void GetHeaderValue_ReturnsNull_WhenKeyIsNotFound()
-        {
-            // arrange
-            SetupTryGetValue(returns: false);
+    [Fact]
+    public void GetHeaderValue_ReturnsNull_WhenHeaderValueIsNull()
+    {
+        // arrange
+        SetupTryGetValue(returns: true);
 
-            // act
-            var result = _mockHeaders.Object.GetHeaderValue(KEY);
+        // act
+        var result = _mockHeaders.Object.GetHeaderValue(KEY);
 
-            // assert
-            result.Should().BeNull();
-        }
+        // assert
+        result.Should().BeNull();
+    }
 
-        [Fact]
-        public void GetHeaderValue_ReturnsNull_WhenHeaderValueIsNull()
-        {
-            // arrange
-            SetupTryGetValue(returns: true);
+    [Fact]
+    public void GetHeaderValue_ReturnsEmptyString_WhenHeaderValueIsEmpty()
+    {
+        // arrange
+        SetupTryGetValue(returns: true, new StringValues(""));
 
-            // act
-            var result = _mockHeaders.Object.GetHeaderValue(KEY);
+        // act
+        var result = _mockHeaders.Object.GetHeaderValue(KEY);
 
-            // assert
-            result.Should().BeNull();
-        }
+        // assert
+        result.Should().Be(string.Empty);
+    }
 
-        [Fact]
-        public void GetHeaderValue_ReturnsEmptyString_WhenHeaderValueIsEmpty()
-        {
-            // arrange
-            SetupTryGetValue(returns: true, new StringValues(""));
+    [Fact]
+    public void GetHeaderValue_ReturnsValue_WhenHeaderHasSingleValue()
+    {
+        // arrange
+        SetupTryGetValue(returns: true, new StringValues(VALUE));
 
-            // act
-            var result = _mockHeaders.Object.GetHeaderValue(KEY);
+        // act
+        var result = _mockHeaders.Object.GetHeaderValue(KEY);
 
-            // assert
-            result.Should().Be(string.Empty);
-        }
+        // assert
+        result.Should().Be(VALUE);
+    }
 
-        [Fact]
-        public void GetHeaderValue_ReturnsValue_WhenHeaderHasSingleValue()
-        {
-            // arrange
-            SetupTryGetValue(returns: true, new StringValues(VALUE));
+    [Fact]
+    public void GetHeaderValue_ReturnsFirstValue_WhenHeaderHasMultipleValues()
+    {
+        // arrange
+        SetupTryGetValue(returns: true, new StringValues([VALUE, "val 2", "val 3"]));
 
-            // act
-            var result = _mockHeaders.Object.GetHeaderValue(KEY);
+        // act
+        var result = _mockHeaders.Object.GetHeaderValue(KEY);
 
-            // assert
-            result.Should().Be(VALUE);
-        }
-
-        [Fact]
-        public void GetHeaderValue_ReturnsFirstValue_WhenHeaderHasMultipleValues()
-        {
-            // arrange
-            SetupTryGetValue(returns: true, new StringValues([VALUE, "val 2", "val 3"]));
-
-            // act
-            var result = _mockHeaders.Object.GetHeaderValue(KEY);
-
-            // assert
-            result.Should().Be(VALUE);
-        }
+        // assert
+        result.Should().Be(VALUE);
     }
 }

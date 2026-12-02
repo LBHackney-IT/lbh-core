@@ -11,246 +11,245 @@ using Microsoft.Net.Http.Headers;
 using Moq;
 using Xunit;
 
-namespace Hackney.Core.Tests.Middleware.Logging
+namespace Hackney.Core.Tests.Middleware.Logging;
+
+public class LoggingScopeMiddlewareTests
 {
-    public class LoggingScopeMiddlewareTests
+    private readonly string _correlationId = Guid.NewGuid().ToString();
+    private const string AuthHeader = "Bearer test-jwt-token";
+    private const string Email = "someone@test.com";
+    private const string LegacyTokenId = "legacy-token-123";
+    private const string CognitoClientId = "cognito-client-456";
+
+    private readonly HttpContext _httpContext;
+    private readonly Mock<ITokenFactory> _mockTokenFactory;
+    private readonly Mock<ILogger<LoggingScopeMiddleware>> _mockLogger;
+
+    public LoggingScopeMiddlewareTests()
     {
-        private readonly string _correlationId = Guid.NewGuid().ToString();
-        private const string AuthHeader = "Bearer test-jwt-token";
-        private const string Email = "someone@test.com";
-        private const string LegacyTokenId = "legacy-token-123";
-        private const string CognitoClientId = "cognito-client-456";
+        _httpContext = new DefaultHttpContext();
+        _httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, new StringValues(_correlationId));
+        _httpContext.Request.Headers.Append(HeaderNames.Authorization, new StringValues(AuthHeader));
 
-        private readonly HttpContext _httpContext;
-        private readonly Mock<ITokenFactory> _mockTokenFactory;
-        private readonly Mock<ILogger<LoggingScopeMiddleware>> _mockLogger;
-
-        public LoggingScopeMiddlewareTests()
+        _mockTokenFactory = new Mock<ITokenFactory>();
+        _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(HackneyTokenType.User);
+        _mockTokenFactory.Setup(x => x.DecodeStandardToken(AuthHeader)).Returns(new Token
         {
-            _httpContext = new DefaultHttpContext();
-            _httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, new StringValues(_correlationId));
-            _httpContext.Request.Headers.Append(HeaderNames.Authorization, new StringValues(AuthHeader));
+            Sub = "sub-1",
+            Groups = [],
+            Email = Email,
+            Name = "Test User"
+        });
 
-            _mockTokenFactory = new Mock<ITokenFactory>();
-            _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(HackneyTokenType.User);
-            _mockTokenFactory.Setup(x => x.DecodeStandardToken(AuthHeader)).Returns(new Token
-            {
-                Sub = "sub-1",
-                Groups = [],
-                Email = Email,
-                Name = "Test User"
-            });
+        _mockLogger = new Mock<ILogger<LoggingScopeMiddleware>>();
+    }
 
-            _mockLogger = new Mock<ILogger<LoggingScopeMiddleware>>();
-        }
+    [Fact]
+    public async Task InvokeAsync_BeginsLoggingScopeWithUserEmail_WhenTokenIsUser()
+    {
+        // arrange
+        var middleware = new LoggingScopeMiddleware(null);
 
-        [Fact]
-        public async Task InvokeAsync_BeginsLoggingScopeWithUserEmail_WhenTokenIsUser()
+        // act
+        await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+
+        // assert
+        var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: {Email}";
+        _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
+    }
+
+    [Fact]
+    public async Task InvokeAsync_BeginsLoggingScopeWithTokenId_WhenTokenIsLegacyMachine()
+    {
+        // arrange
+        _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(HackneyTokenType.MachineLegacy);
+        _mockTokenFactory.Setup(x => x.Decode<LegacyMachineToken>(AuthHeader)).Returns(new LegacyMachineToken
         {
-            // arrange
-            var middleware = new LoggingScopeMiddleware(null);
+            Id = LegacyTokenId,
+            ConsumerName = "legacy-service",
+            ConsumerType = "api"
+        });
+        var middleware = new LoggingScopeMiddleware(null);
 
-            // act
-            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+        // act
+        await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
 
-            // assert
-            var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: {Email}";
-            _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
-        }
+        // assert
+        var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: {LegacyTokenId}";
+        _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
+    }
 
-        [Fact]
-        public async Task InvokeAsync_BeginsLoggingScopeWithTokenId_WhenTokenIsLegacyMachine()
+    [Fact]
+    public async Task InvokeAsync_BeginsLoggingScopeWithClientId_WhenTokenIsCognitoM2M()
+    {
+        // arrange
+        _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(HackneyTokenType.CognitoM2M);
+        _mockTokenFactory.Setup(x => x.DecodeCognitoM2MToken(AuthHeader)).Returns(new CognitoM2MToken
         {
-            // arrange
-            _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(HackneyTokenType.MachineLegacy);
-            _mockTokenFactory.Setup(x => x.Decode<LegacyMachineToken>(AuthHeader)).Returns(new LegacyMachineToken
-            {
-                Id = LegacyTokenId,
-                ConsumerName = "legacy-service",
-                ConsumerType = "api"
-            });
-            var middleware = new LoggingScopeMiddleware(null);
+            ClientId = CognitoClientId,
+            Scopes = []
+        });
+        var middleware = new LoggingScopeMiddleware(null);
 
-            // act
-            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+        // act
+        await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
 
-            // assert
-            var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: {LegacyTokenId}";
-            _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
-        }
+        // assert
+        var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: {CognitoClientId}";
+        _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
+    }
 
-        [Fact]
-        public async Task InvokeAsync_BeginsLoggingScopeWithClientId_WhenTokenIsCognitoM2M()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task InvokeAsync_BeginsLoggingScopeWithNullIdentity_WhenAuthorizationHeaderIsMissingOrWhitespace(string? headerValue)
+    {
+        // arrange
+        _httpContext.Request.Headers.Remove(HeaderNames.Authorization);
+        if (headerValue is not null)
+            _httpContext.Request.Headers.Append(HeaderNames.Authorization, new StringValues(headerValue));
+        var middleware = new LoggingScopeMiddleware(null);
+
+        // act
+        await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+
+        // assert
+        var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: (null)";
+        _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
+        _mockTokenFactory.Verify(x => x.IdentifyHackneyToken(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task InvokeAsync_BeginsLoggingScopeWithNullIdentity_WhenTokenTypeIsUnknown()
+    {
+        // arrange
+        _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(HackneyTokenType.Unknown);
+        var middleware = new LoggingScopeMiddleware(null);
+
+        // act
+        await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+
+        // assert
+        var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: (null)";
+        _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
+    }
+
+    [Theory]
+    [InlineData(HackneyTokenType.User)]
+    [InlineData(HackneyTokenType.MachineLegacy)]
+    [InlineData(HackneyTokenType.CognitoM2M)]
+    public async Task InvokeAsync_BeginsLoggingScopeWithNullIdentity_WhenTokenCannotBeDecoded(HackneyTokenType tokenType)
+    {
+        // arrange
+        _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(tokenType);
+        _mockTokenFactory.Setup(x => x.DecodeStandardToken(AuthHeader)).Returns((Token?)null);
+        _mockTokenFactory.Setup(x => x.Decode<LegacyMachineToken>(AuthHeader)).Returns((LegacyMachineToken?)null);
+        _mockTokenFactory.Setup(x => x.DecodeCognitoM2MToken(AuthHeader)).Returns((CognitoM2MToken?)null);
+        var middleware = new LoggingScopeMiddleware(null);
+
+        // act
+        await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+
+        // assert
+        var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: (null)";
+        _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
+    }
+
+    [Fact]
+    public async Task InvokeAsync_CallsNextDelegate()
+    {
+        // arrange
+        var requestDelegateCalled = false;
+        RequestDelegate next = _ =>
         {
-            // arrange
-            _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(HackneyTokenType.CognitoM2M);
-            _mockTokenFactory.Setup(x => x.DecodeCognitoM2MToken(AuthHeader)).Returns(new CognitoM2MToken
-            {
-                ClientId = CognitoClientId,
-                Scopes = []
-            });
-            var middleware = new LoggingScopeMiddleware(null);
+            requestDelegateCalled = true;
+            return Task.CompletedTask;
+        };
+        var middleware = new LoggingScopeMiddleware(next);
+        var httpContext = new DefaultHttpContext();
 
-            // act
-            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+        // act
+        await middleware.InvokeAsync(httpContext, _mockTokenFactory.Object, _mockLogger.Object);
 
-            // assert
-            var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: {CognitoClientId}";
-            _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
-        }
+        // assert
+        requestDelegateCalled.Should().BeTrue();
+    }
 
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        [InlineData("   ")]
-        public async Task InvokeAsync_BeginsLoggingScopeWithNullIdentity_WhenAuthorizationHeaderIsMissingOrWhitespace(string? headerValue)
-        {
-            // arrange
-            _httpContext.Request.Headers.Remove(HeaderNames.Authorization);
-            if (headerValue is not null)
-                _httpContext.Request.Headers.Append(HeaderNames.Authorization, new StringValues(headerValue));
-            var middleware = new LoggingScopeMiddleware(null);
+    [Fact]
+    public async Task UseLoggingScope_RegistersMiddleware()
+    {
+        // arrange
+        var services = new ServiceCollection();
+        services.AddSingleton(_mockTokenFactory.Object);
+        services.AddSingleton(_mockLogger.Object);
+        var serviceProvider = services.BuildServiceProvider();
 
-            // act
-            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+        var app = new ApplicationBuilder(serviceProvider);
+        app.UseLoggingScope();
+        // Registers a no-op terminal middleware at the end of the pipeline (does not execute it yet).
+        app.Run(_ => Task.CompletedTask);
+        RequestDelegate requestPipeline = app.Build();
 
-            // assert
-            var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: (null)";
-            _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
-            _mockTokenFactory.Verify(x => x.IdentifyHackneyToken(It.IsAny<string>()), Times.Never);
-        }
+        _httpContext.RequestServices = serviceProvider;
 
-        [Fact]
-        public async Task InvokeAsync_BeginsLoggingScopeWithNullIdentity_WhenTokenTypeIsUnknown()
-        {
-            // arrange
-            _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(HackneyTokenType.Unknown);
-            var middleware = new LoggingScopeMiddleware(null);
+        // act
+        await requestPipeline(_httpContext);
 
-            // act
-            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+        // assert
+        var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: {Email}";
+        _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
+    }
 
-            // assert
-            var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: (null)";
-            _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
-        }
+    [Fact]
+    public async Task InvokeAsync_ThrowsArgumentNullException_WhenContextIsNull()
+    {
+        // arrange
+        var middleware = new LoggingScopeMiddleware(null);
 
-        [Theory]
-        [InlineData(HackneyTokenType.User)]
-        [InlineData(HackneyTokenType.MachineLegacy)]
-        [InlineData(HackneyTokenType.CognitoM2M)]
-        public async Task InvokeAsync_BeginsLoggingScopeWithNullIdentity_WhenTokenCannotBeDecoded(HackneyTokenType tokenType)
-        {
-            // arrange
-            _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(tokenType);
-            _mockTokenFactory.Setup(x => x.DecodeStandardToken(AuthHeader)).Returns((Token?)null);
-            _mockTokenFactory.Setup(x => x.Decode<LegacyMachineToken>(AuthHeader)).Returns((LegacyMachineToken?)null);
-            _mockTokenFactory.Setup(x => x.DecodeCognitoM2MToken(AuthHeader)).Returns((CognitoM2MToken?)null);
-            var middleware = new LoggingScopeMiddleware(null);
+        // act
+        Func<Task> act = () => middleware.InvokeAsync(null!, _mockTokenFactory.Object, _mockLogger.Object);
 
-            // act
-            await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+        // assert
+        await act.Should().ThrowAsync<ArgumentNullException>();
+    }
 
-            // assert
-            var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: (null)";
-            _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
-        }
+    [Fact]
+    public async Task InvokeAsync_ThrowsArgumentNullException_WhenTokenFactoryIsNull()
+    {
+        // arrange
+        var middleware = new LoggingScopeMiddleware(null);
 
-        [Fact]
-        public async Task InvokeAsync_CallsNextDelegate()
-        {
-            // arrange
-            var requestDelegateCalled = false;
-            RequestDelegate next = _ =>
-            {
-                requestDelegateCalled = true;
-                return Task.CompletedTask;
-            };
-            var middleware = new LoggingScopeMiddleware(next);
-            var httpContext = new DefaultHttpContext();
+        // act
+        Func<Task> act = () => middleware.InvokeAsync(_httpContext, null!, _mockLogger.Object);
 
-            // act
-            await middleware.InvokeAsync(httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+        // assert
+        await act.Should().ThrowAsync<ArgumentNullException>();
+    }
 
-            // assert
-            requestDelegateCalled.Should().BeTrue();
-        }
+    [Fact]
+    public async Task InvokeAsync_ThrowsArgumentNullException_WhenLoggerIsNull()
+    {
+        // arrange
+        var middleware = new LoggingScopeMiddleware(null);
 
-        [Fact]
-        public async Task UseLoggingScope_RegistersMiddleware()
-        {
-            // arrange
-            var services = new ServiceCollection();
-            services.AddSingleton(_mockTokenFactory.Object);
-            services.AddSingleton(_mockLogger.Object);
-            var serviceProvider = services.BuildServiceProvider();
+        // act
+        Func<Task> act = () => middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, null!);
 
-            var app = new ApplicationBuilder(serviceProvider);
-            app.UseLoggingScope();
-            // Registers a no-op terminal middleware at the end of the pipeline (does not execute it yet).
-            app.Run(_ => Task.CompletedTask);
-            RequestDelegate requestPipeline = app.Build();
+        // assert
+        await act.Should().ThrowAsync<ArgumentNullException>();
+    }
 
-            _httpContext.RequestServices = serviceProvider;
+    [Fact]
+    public void UseLoggingScope_ThrowsArgumentNullException_WhenBuilderIsNull()
+    {
+        // arrange
+        IApplicationBuilder builder = null!;
 
-            // act
-            await requestPipeline(_httpContext);
+        // act
+        Action act = () => builder.UseLoggingScope();
 
-            // assert
-            var expectedState = $"CorrelationId: {_correlationId}; CallerIdentity: {Email}";
-            _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
-        }
-
-        [Fact]
-        public async Task InvokeAsync_ThrowsArgumentNullException_WhenContextIsNull()
-        {
-            // arrange
-            var middleware = new LoggingScopeMiddleware(null);
-
-            // act
-            Func<Task> act = () => middleware.InvokeAsync(null!, _mockTokenFactory.Object, _mockLogger.Object);
-
-            // assert
-            await act.Should().ThrowAsync<ArgumentNullException>();
-        }
-
-        [Fact]
-        public async Task InvokeAsync_ThrowsArgumentNullException_WhenTokenFactoryIsNull()
-        {
-            // arrange
-            var middleware = new LoggingScopeMiddleware(null);
-
-            // act
-            Func<Task> act = () => middleware.InvokeAsync(_httpContext, null!, _mockLogger.Object);
-
-            // assert
-            await act.Should().ThrowAsync<ArgumentNullException>();
-        }
-
-        [Fact]
-        public async Task InvokeAsync_ThrowsArgumentNullException_WhenLoggerIsNull()
-        {
-            // arrange
-            var middleware = new LoggingScopeMiddleware(null);
-
-            // act
-            Func<Task> act = () => middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, null!);
-
-            // assert
-            await act.Should().ThrowAsync<ArgumentNullException>();
-        }
-
-        [Fact]
-        public void UseLoggingScope_ThrowsArgumentNullException_WhenBuilderIsNull()
-        {
-            // arrange
-            IApplicationBuilder builder = null!;
-
-            // act
-            Action act = () => builder.UseLoggingScope();
-
-            // assert
-            act.Should().Throw<ArgumentNullException>();
-        }
+        // assert
+        act.Should().Throw<ArgumentNullException>();
     }
 }

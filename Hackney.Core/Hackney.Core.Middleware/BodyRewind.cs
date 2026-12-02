@@ -1,43 +1,42 @@
 ﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 
-namespace Hackney.Core.Middleware
+namespace Hackney.Core.Middleware;
+
+public sealed class BodyRewindMiddleware
 {
-    public sealed class BodyRewindMiddleware
+    private readonly RequestDelegate _next;
+
+    public BodyRewindMiddleware(RequestDelegate next)
     {
-        private readonly RequestDelegate _next;
+        ArgumentNullException.ThrowIfNull(next);
 
-        public BodyRewindMiddleware(RequestDelegate next)
-        {
-            ArgumentNullException.ThrowIfNull(next);
-
-            _next = next;
-        }
-
-        public async Task Invoke(HttpContext context)
-        {
-            ArgumentNullException.ThrowIfNull(context);
-
-            context.Request.EnableBuffering();
-
-            await _next(context).ConfigureAwait(false);
-        }
+        _next = next;
     }
 
-    public static class BodyRewindExtensions
+    public async Task Invoke(HttpContext context)
     {
-        /// <summary>
-        /// Enables the HttpRequset body to be access from within a controller method.
-        /// Without this the request body is rendered unaccessible by other middleware steps.
-        /// </summary>
-        /// <param name="app">An App builder</param>
-        /// <returns>An App builder</returns>
-        public static IApplicationBuilder EnableRequestBodyRewind(this IApplicationBuilder app)
-        {
-            ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(context);
 
-            return app.UseMiddleware<BodyRewindMiddleware>();
-        }
+        context.Request.EnableBuffering();
 
+        await _next(context).ConfigureAwait(false);
     }
+}
+
+public static class BodyRewindExtensions
+{
+    /// <summary>
+    /// Enables the HttpRequset body to be access from within a controller method.
+    /// Without this the request body is rendered unaccessible by other middleware steps.
+    /// </summary>
+    /// <param name="app">An App builder</param>
+    /// <returns>An App builder</returns>
+    public static IApplicationBuilder EnableRequestBodyRewind(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        return app.UseMiddleware<BodyRewindMiddleware>();
+    }
+
 }
