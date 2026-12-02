@@ -2,12 +2,16 @@
 using Hackney.Core.Middleware;
 using Hackney.Core.Middleware.Exception;
 using Hackney.Core.Testing.Shared;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder.Internal;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using Moq;
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 using Xunit;
@@ -92,6 +96,49 @@ namespace Hackney.Core.Tests.Middleware.Exception
 
             // assert
             await VerifyResponse(exMessage).ConfigureAwait(false);
+            _mockLogger.VerifyContains(LogLevel.Error, "Request failed.", Times.Once());
+        }
+
+        [Fact]
+        public async Task UseCustomExceptionHandler_WritesErrorResponseAndLogsError_WhenPipelineThrows()
+        {
+            // arrange
+            var services = new ServiceCollection();
+            services.AddLogging();
+
+            using var diagnosticListener = new DiagnosticListener("Test");
+            services.AddSingleton<DiagnosticSource>(diagnosticListener);
+
+            var app = new ApplicationBuilder(services.BuildServiceProvider());
+            app.UseCustomExceptionHandler(_mockLogger.Object);
+
+            // Register a terminal middleware that throws when the pipeline executes.
+            var exMessage = "Unhandled pipeline exception";
+            app.Run(_ => throw new InvalidOperationException(exMessage));
+
+            RequestDelegate requestPipeline = app.Build();
+
+            var httpContext = new DefaultHttpContext
+            {
+                TraceIdentifier = _traceId
+            };
+            httpContext.Request.Headers.Add(HeaderConstants.CorrelationId, new StringValues(_correlationId));
+            httpContext.Response.Body = new MemoryStream();
+
+            // act
+            await requestPipeline(httpContext).ConfigureAwait(false);
+
+            // assert
+            httpContext.Response.StatusCode.Should().Be(DEFAULTERRORCODE);
+            httpContext.Response.ContentType.Should().Be("application/json");
+            httpContext.Response.Body.Position = 0;
+
+            using (var reader = new StreamReader(httpContext.Response.Body))
+            {
+                var actual = await reader.ReadToEndAsync().ConfigureAwait(false);
+                var expected = new ExceptionResult(exMessage, _traceId, _correlationId, DEFAULTERRORCODE).ToString();
+                actual.Should().Be(expected);
+            }
             _mockLogger.VerifyContains(LogLevel.Error, "Request failed.", Times.Once());
         }
     }

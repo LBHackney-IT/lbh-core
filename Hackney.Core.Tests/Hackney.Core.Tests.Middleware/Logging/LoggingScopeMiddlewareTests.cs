@@ -2,7 +2,10 @@ using FluentAssertions;
 using Hackney.Core.JWT;
 using Hackney.Core.Middleware;
 using Hackney.Core.Middleware.Logging;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Builder.Internal;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using Moq;
@@ -84,6 +87,33 @@ namespace Hackney.Core.Tests.Middleware.Logging
 
             // assert
             requestDelegateCalled.Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task UseLoggingScope_RegistersMiddleware()
+        {
+            // arrange
+            var services = new ServiceCollection();
+            services.AddSingleton(_mockTokenFactory.Object);
+            services.AddSingleton(_mockLogger.Object);
+
+            var serviceProvider = services.BuildServiceProvider();
+
+            var app = new ApplicationBuilder(serviceProvider);
+            app.UseLoggingScope(); // register
+            // Registers a no-op terminal middleware at the end of the pipeline (does not execute it yet).
+            app.Run(_ => Task.CompletedTask);
+
+            RequestDelegate requestPipeline = app.Build();
+
+            _httpContext.RequestServices = serviceProvider;
+
+            // act
+            await requestPipeline(_httpContext).ConfigureAwait(false);
+
+            // assert
+            var expectedState = $"CorrelationId: {_correlationId}; UserEmail: {Email}";
+            _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
         }
     }
 }
