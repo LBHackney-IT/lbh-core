@@ -29,7 +29,7 @@ namespace Hackney.Core.Tests.Middleware
         public void GetHeaderValue_ThrowsArgumentNullException_WhenHeadersIsNull()
         {
             // arrange & act
-            Func<string> func = () => HttpHeadersExtensions.GetHeaderValue(null, KEY);
+            Func<string?> func = () => HttpHeadersExtensions.GetHeaderValue(null!, KEY);
 
             // assert
             func.Should().Throw<ArgumentNullException>();
@@ -38,10 +38,10 @@ namespace Hackney.Core.Tests.Middleware
         [Theory]
         [InlineData(null)]
         [InlineData("")]
-        public void GetHeaderValue_ThrowsArgumentNullException_WhenKeyIsNullOrEmpty(string key)
+        public void GetHeaderValue_ThrowsArgumentNullException_WhenKeyIsNullOrEmpty(string? key)
         {
             // arrange & act
-            Func<string> func = () => _mockHeaders.Object.GetHeaderValue(key);
+            Func<string?> func = () => _mockHeaders.Object.GetHeaderValue(key!);
 
             // assert
             func.Should().Throw<ArgumentNullException>();

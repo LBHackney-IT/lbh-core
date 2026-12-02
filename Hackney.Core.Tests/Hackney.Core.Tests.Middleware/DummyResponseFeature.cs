@@ -8,10 +8,10 @@ namespace Hackney.Core.Tests.Middleware
 {
     internal class DummyResponseFeature : IHttpResponseFeature
     {
-        public Stream Body { get; set; }
+        public Stream Body { get; set; } = Stream.Null;
         public bool HasStarted { get { return hasStarted; } }
         public IHeaderDictionary Headers { get; set; } = new HeaderDictionary();
-        public string ReasonPhrase { get; set; }
+        public string? ReasonPhrase { get; set; }
         public int StatusCode { get; set; }
 
         public void OnCompleted(Func<object, Task> callback, object state)
@@ -26,13 +26,13 @@ namespace Hackney.Core.Tests.Middleware
         }
 
         bool hasStarted = false;
-        Func<object, Task> callback;
-        object state;
+        Func<object, Task>? callback;
+        object? state;
 
         public Task InvokeCallBack()
         {
             hasStarted = true;
-            return callback(state);
+            return callback!(state!);
         }
     }
 }

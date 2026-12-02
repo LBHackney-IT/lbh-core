@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
+using System;
 using System.Threading.Tasks;
 
 namespace Hackney.Core.Middleware.Exception
@@ -16,6 +17,9 @@ namespace Hackney.Core.Middleware.Exception
         /// <returns>The application builder</returns>
         public static IApplicationBuilder UseCustomExceptionHandler(this IApplicationBuilder app, ILogger logger)
         {
+            ArgumentNullException.ThrowIfNull(app);
+            ArgumentNullException.ThrowIfNull(logger);
+
             return app.UseExceptionHandler(appError =>
             {
                 appError.Run(async context =>
@@ -27,6 +31,9 @@ namespace Hackney.Core.Middleware.Exception
 
         public static async Task HandleExceptions(HttpContext context, ILogger logger)
         {
+            ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(logger);
+
             context.Response.ContentType = "application/json";
             string message = "Internal Server Error.";
 

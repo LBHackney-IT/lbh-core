@@ -15,7 +15,7 @@ namespace Hackney.Core.Middleware
         /// <param name="headers">The HttpHeaders collection</param>
         /// <param name="key">The name of the header requested</param>
         /// <returns>The required value or null</returns>
-        public static string GetHeaderValue(this IHeaderDictionary headers, string key)
+        public static string? GetHeaderValue(this IHeaderDictionary headers, string key)
         {
             if (headers is null)
                 throw new ArgumentNullException(nameof(headers));

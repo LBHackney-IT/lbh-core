@@ -1,4 +1,5 @@
-﻿using System.Threading.Tasks;
+﻿using System;
+using System.Threading.Tasks;
 using FluentAssertions;
 using Hackney.Core.Middleware;
 using Hackney.Core.Middleware.CorrelationId;
@@ -121,6 +122,32 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
 
             // assert
             httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
+        }
+
+        [Fact]
+        public async Task InvokeAsync_ThrowsArgumentNullException_WhenContextIsNull()
+        {
+            // arrange
+            var middleware = new CorrelationIdMiddleware(null);
+
+            // act
+            Func<Task> act = () => middleware.InvokeAsync(null!);
+
+            // assert
+            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+        }
+
+        [Fact]
+        public void UseCorrelationId_ThrowsArgumentNullException_WhenBuilderIsNull()
+        {
+            // arrange
+            IApplicationBuilder builder = null!;
+
+            // act
+            Action act = () => builder.UseCorrelationId();
+
+            // assert
+            act.Should().Throw<ArgumentNullException>();
         }
     }
 }

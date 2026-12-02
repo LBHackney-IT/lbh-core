@@ -35,8 +35,8 @@ public class BodyRewindTests
         // arrange
         var bodyContent = "{\"hello\":\"world\"}";
         var httpContext = CreateContextWithNonSeekableBody(bodyContent);
-        string firstRead = null;
-        string secondRead = null;
+        string? firstRead = null;
+        string? secondRead = null;
         var nextCalled = false;
 
         // Simulates the next middleware or controller in the pipeline reading the body twice.
@@ -75,10 +75,33 @@ public class BodyRewindTests
     }
 
     [Fact]
+    public void Constructor_ThrowsArgumentNullException_WhenNextIsNull()
+    {
+        // arrange & act
+        Action act = () => _ = new BodyRewindMiddleware(null!);
+
+        // assert
+        act.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public async Task Invoke_ThrowsArgumentNullException_WhenContextIsNull()
+    {
+        // arrange
+        var middleware = new BodyRewindMiddleware(_ => Task.CompletedTask);
+
+        // act
+        Func<Task> act = () => middleware.Invoke(null!);
+
+        // assert
+        await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+    }
+
+    [Fact]
     public void EnableRequestBodyRewind_ThrowsArgumentNullException_WhenAppIsNull()
     {
         // arrange
-        IApplicationBuilder app = null;
+        IApplicationBuilder app = null!;
 
         // act
         Action act = () => app.EnableRequestBodyRewind();

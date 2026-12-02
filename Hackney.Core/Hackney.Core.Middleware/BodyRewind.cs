@@ -13,12 +13,17 @@ namespace Hackney.Core.Middleware
 
         public BodyRewindMiddleware(RequestDelegate next)
         {
+            ArgumentNullException.ThrowIfNull(next);
+
             _next = next;
         }
 
         public async Task Invoke(HttpContext context)
         {
+            ArgumentNullException.ThrowIfNull(context);
+
             context.Request.EnableBuffering();
+
             await _next(context).ConfigureAwait(false);
         }
     }

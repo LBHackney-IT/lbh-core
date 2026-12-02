@@ -7,15 +7,17 @@ namespace Hackney.Core.Middleware.CorrelationId
 {
     public class CorrelationIdMiddleware
     {
-        private readonly RequestDelegate _next;
+        private readonly RequestDelegate? _next;
 
-        public CorrelationIdMiddleware(RequestDelegate next)
+        public CorrelationIdMiddleware(RequestDelegate? next)
         {
             _next = next;
         }
 
         public async Task InvokeAsync(HttpContext context)
         {
+            ArgumentNullException.ThrowIfNull(context);
+
             var correlationIdProvided =
                 context.Request.Headers.TryGetValue(HeaderConstants.CorrelationId, out var correlationId);
             if (!correlationIdProvided)

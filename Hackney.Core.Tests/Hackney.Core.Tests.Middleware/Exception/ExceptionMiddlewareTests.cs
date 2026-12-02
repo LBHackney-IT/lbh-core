@@ -60,7 +60,7 @@ namespace Hackney.Core.Tests.Middleware.Exception
         public async Task HandleExceptions_WritesDefaultErrorResponse_WhenNoExceptionHandlerFeaturePresent()
         {
             // arrange
-            _httpContext.Features.Set<IExceptionHandlerFeature>(null);
+            _httpContext.Features.Set<IExceptionHandlerFeature>(null!);
 
             // act
             await ExceptionMiddlewareExtensions.HandleExceptions(_httpContext, _mockLogger.Object)
@@ -177,7 +177,54 @@ namespace Hackney.Core.Tests.Middleware.Exception
                 It.IsAny<EventId>(),
                 It.IsAny<It.IsAnyType>(),
                 It.IsAny<System.Exception>(),
-                It.IsAny<Func<It.IsAnyType, System.Exception, string>>()), Times.Never);
+                It.IsAny<Func<It.IsAnyType, System.Exception?, string>>()), Times.Never);
+        }
+
+        [Fact]
+        public void UseCustomExceptionHandler_ThrowsArgumentNullException_WhenAppIsNull()
+        {
+            // arrange
+            IApplicationBuilder app = null!;
+
+            // act
+            Action act = () => app.UseCustomExceptionHandler(_mockLogger.Object);
+
+            // assert
+            act.Should().Throw<ArgumentNullException>();
+        }
+
+        [Fact]
+        public void UseCustomExceptionHandler_ThrowsArgumentNullException_WhenLoggerIsNull()
+        {
+            // arrange
+            var services = new ServiceCollection().BuildServiceProvider();
+            var app = new ApplicationBuilder(services);
+
+            // act
+            Action act = () => app.UseCustomExceptionHandler(null!);
+
+            // assert
+            act.Should().Throw<ArgumentNullException>();
+        }
+
+        [Fact]
+        public async Task HandleExceptions_ThrowsArgumentNullException_WhenContextIsNull()
+        {
+            // arrange & act
+            Func<Task> act = () => ExceptionMiddlewareExtensions.HandleExceptions(null!, _mockLogger.Object);
+
+            // assert
+            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+        }
+
+        [Fact]
+        public async Task HandleExceptions_ThrowsArgumentNullException_WhenLoggerIsNull()
+        {
+            // arrange & act
+            Func<Task> act = () => ExceptionMiddlewareExtensions.HandleExceptions(_httpContext, null!);
+
+            // assert
+            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
         }
     }
 }

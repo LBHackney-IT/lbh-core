@@ -1,5 +1,6 @@
 ﻿using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
+using System;
 
 namespace Hackney.Core.Middleware.Exception
 {
@@ -13,8 +14,11 @@ namespace Hackney.Core.Middleware.Exception
             ContractResolver = new CamelCasePropertyNamesContractResolver()
         };
 
-        public ExceptionResult(string message, string traceId, string correlationId, int statusCode = DefaultStatusCode)
+        public ExceptionResult(string message, string traceId, string? correlationId, int statusCode = DefaultStatusCode)
         {
+            ArgumentNullException.ThrowIfNull(message);
+            ArgumentNullException.ThrowIfNull(traceId);
+
             Message = message;
             TraceId = traceId;
             CorrelationId = correlationId;
@@ -23,7 +27,7 @@ namespace Hackney.Core.Middleware.Exception
 
         public string Message { get; private set; }
         public string TraceId { get; private set; }
-        public string CorrelationId { get; private set; }
+        public string? CorrelationId { get; private set; }
         public int StatusCode { get; private set; }
 
         public override string ToString()

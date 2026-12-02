@@ -58,5 +58,25 @@ namespace Hackney.Core.Tests.Middleware.Exception
             // assert
             exceptionResult.Should().BeEquivalentTo(JsonConvert.DeserializeObject<ExceptionResult>(asJson, settings));
         }
+
+        [Fact]
+        public void Constructor_ThrowsArgumentNullException_WhenMessageIsNull()
+        {
+            // arrange & act
+            Action act = () => _ = new ExceptionResult(null!, _traceId, _correlationId);
+
+            // assert
+            act.Should().Throw<ArgumentNullException>();
+        }
+
+        [Fact]
+        public void Constructor_ThrowsArgumentNullException_WhenTraceIdIsNull()
+        {
+            // arrange & act
+            Action act = () => _ = new ExceptionResult(_errorMessage, null!, _correlationId);
+
+            // assert
+            act.Should().Throw<ArgumentNullException>();
+        }
     }
 }

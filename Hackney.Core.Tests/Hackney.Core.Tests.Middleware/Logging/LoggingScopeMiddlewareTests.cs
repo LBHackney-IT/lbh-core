@@ -40,7 +40,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
         [Theory]
         [InlineData(null)]
         [InlineData(Email)]
-        public async Task InvokeAsync_BeginsLoggingScopeWithCorrelationIdAndEmail(string email)
+        public async Task InvokeAsync_BeginsLoggingScopeWithCorrelationIdAndEmail(string? email)
         {
             // arrange
             _token.Email = email;
@@ -58,7 +58,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
         public async Task InvokeAsync_BeginsLoggingScopeWithNullEmail_WhenNoTokenIsReturned()
         {
             // arrange
-            _mockTokenFactory.Setup(x => x.Create(_httpContext.Request.Headers, ITokenFactory.DefaultHeaderName)).Returns((Token)null);
+            _mockTokenFactory.Setup(x => x.Create(_httpContext.Request.Headers, ITokenFactory.DefaultHeaderName)).Returns((Token)null!);
             var middleware = new LoggingScopeMiddleware(null);
 
             // act
@@ -114,6 +114,58 @@ namespace Hackney.Core.Tests.Middleware.Logging
             // assert
             var expectedState = $"CorrelationId: {_correlationId}; UserEmail: {Email}";
             _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
+        }
+
+        [Fact]
+        public async Task InvokeAsync_ThrowsArgumentNullException_WhenContextIsNull()
+        {
+            // arrange
+            var middleware = new LoggingScopeMiddleware(null);
+
+            // act
+            Func<Task> act = () => middleware.InvokeAsync(null!, _mockTokenFactory.Object, _mockLogger.Object);
+
+            // assert
+            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+        }
+
+        [Fact]
+        public async Task InvokeAsync_ThrowsArgumentNullException_WhenTokenFactoryIsNull()
+        {
+            // arrange
+            var middleware = new LoggingScopeMiddleware(null);
+
+            // act
+            Func<Task> act = () => middleware.InvokeAsync(_httpContext, null!, _mockLogger.Object);
+
+            // assert
+            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+        }
+
+        [Fact]
+        public async Task InvokeAsync_ThrowsArgumentNullException_WhenLoggerIsNull()
+        {
+            // arrange
+            var middleware = new LoggingScopeMiddleware(null);
+
+            // act
+            Func<Task> act = () => middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, null!);
+
+            // assert
+            await act.Should().ThrowAsync<ArgumentNullException>().ConfigureAwait(false);
+        }
+
+        [Fact]
+        public void UseLoggingScope_ThrowsArgumentNullException_WhenBuilderIsNull()
+        {
+            // arrange
+            IApplicationBuilder builder = null!;
+
+            // act
+            Action act = () => builder.UseLoggingScope();
+
+            // assert
+            act.Should().Throw<ArgumentNullException>();
         }
     }
 }

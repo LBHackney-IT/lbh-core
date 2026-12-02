@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Builder;
+﻿using System;
+using Microsoft.AspNetCore.Builder;
 
 namespace Hackney.Core.Middleware.CorrelationId
 {
@@ -11,6 +12,7 @@ namespace Hackney.Core.Middleware.CorrelationId
         /// <returns>The application builder</returns>
         public static IApplicationBuilder UseCorrelationId(this IApplicationBuilder builder)
         {
+            ArgumentNullException.ThrowIfNull(builder);
             return builder.UseMiddleware<CorrelationIdMiddleware>();
         }
     }
