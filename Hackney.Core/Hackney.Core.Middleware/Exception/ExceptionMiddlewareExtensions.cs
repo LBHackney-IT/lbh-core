@@ -20,10 +20,7 @@ namespace Hackney.Core.Middleware.Exception
 
             return app.UseExceptionHandler(appError =>
             {
-                appError.Run(async context =>
-                {
-                    await HandleExceptions(context, logger).ConfigureAwait(false);
-                });
+                appError.Run(context => HandleExceptions(context, logger));
             });
         }
 
@@ -36,16 +33,10 @@ namespace Hackney.Core.Middleware.Exception
             string message = "Internal Server Error.";
 
             var contextFeature = context.Features.Get<IExceptionHandlerFeature>();
-            if (contextFeature != null)
+            if (contextFeature is not null)
             {
-                switch (contextFeature.Error)
-                {
-                    case System.Exception ex:
-                        message = ex.Message;
-                        break;
-                    default:
-                        break;
-                }
+                if (contextFeature.Error is System.Exception ex)
+                    message = ex.Message;
 
                 logger.LogError(contextFeature.Error, "Request failed.");
             }
