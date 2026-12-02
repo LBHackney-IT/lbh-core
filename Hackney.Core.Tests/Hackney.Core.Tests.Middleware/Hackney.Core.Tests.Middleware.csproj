@@ -8,7 +8,10 @@
   <PropertyGroup Label="Compilation">
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <NoWarn>CA1303;CA1305;CA1001;CA1062;CA1307;CA1707</NoWarn>
+    <!--
+      CA1707 suppresses warnings about underscores within test names.
+    -->
+    <NoWarn>CA1707</NoWarn>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
   </PropertyGroup>
