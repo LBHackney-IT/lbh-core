@@ -2,7 +2,6 @@
 using Hackney.Core.Middleware;
 using Hackney.Core.Middleware.CorrelationId;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Builder.Internal;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +27,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             var middleware = new CorrelationIdMiddleware(null);
             var httpContext = new DefaultHttpContext();
             var headerValue = "123";
-            httpContext.Request.Headers.Add(HeaderConstants.CorrelationId, headerValue);
+            httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, headerValue);
 
             // act
             await middleware.InvokeAsync(httpContext);
@@ -92,7 +91,7 @@ namespace Hackney.Core.Tests.Middleware.CorrelationId
             // arrange
             var existingResponseCorrelationId = "existing-response-id";
             var (httpContext, _, next) = CreateContextWithResponseFeature();
-            httpContext.Response.Headers.Add(HeaderConstants.CorrelationId, existingResponseCorrelationId);
+            httpContext.Response.Headers.Append(HeaderConstants.CorrelationId, existingResponseCorrelationId);
             var middleware = new CorrelationIdMiddleware(next);
 
             // act

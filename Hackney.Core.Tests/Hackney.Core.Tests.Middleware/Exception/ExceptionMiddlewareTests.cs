@@ -3,7 +3,6 @@ using Hackney.Core.Middleware;
 using Hackney.Core.Middleware.Exception;
 using Hackney.Core.Testing.Shared;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Builder.Internal;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,7 +29,7 @@ namespace Hackney.Core.Tests.Middleware.Exception
         {
             _httpContext = new DefaultHttpContext();
             _httpContext.TraceIdentifier = _traceId;
-            _httpContext.Request.Headers.Add(HeaderConstants.CorrelationId, new StringValues(_correlationId));
+            _httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, new StringValues(_correlationId));
             _httpContext.Response.Body = new MemoryStream();
             _httpContext.Response.StatusCode = DEFAULTERRORCODE;
 
@@ -100,7 +99,8 @@ namespace Hackney.Core.Tests.Middleware.Exception
         {
             var services = new ServiceCollection();
             services.AddLogging();
-            services.AddSingleton<DiagnosticSource>(diagnosticListener);
+            services.AddMetrics();
+            services.AddSingleton(diagnosticListener);
 
             var app = new ApplicationBuilder(services.BuildServiceProvider());
             app.UseCustomExceptionHandler(_mockLogger.Object);
@@ -124,7 +124,7 @@ namespace Hackney.Core.Tests.Middleware.Exception
             {
                 TraceIdentifier = _traceId
             };
-            httpContext.Request.Headers.Add(HeaderConstants.CorrelationId, new StringValues(_correlationId));
+            httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, new StringValues(_correlationId));
             httpContext.Response.Body = new MemoryStream();
 
             // act

@@ -3,7 +3,6 @@ using Hackney.Core.JWT;
 using Hackney.Core.Middleware;
 using Hackney.Core.Middleware.Logging;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Builder.Internal;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -26,7 +25,7 @@ namespace Hackney.Core.Tests.Middleware.Logging
         public LoggingScopeMiddlewareTests()
         {
             _httpContext = new DefaultHttpContext();
-            _httpContext.Request.Headers.Add(HeaderConstants.CorrelationId, new StringValues(_correlationId));
+            _httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, new StringValues(_correlationId));
 
             _mockTokenFactory = new Mock<ITokenFactory>();
             _token = new Token() { Email = Email };

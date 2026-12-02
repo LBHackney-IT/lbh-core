@@ -21,14 +21,14 @@ namespace Hackney.Core.Middleware.CorrelationId
             if (!correlationIdProvided)
             {
                 correlationId = new StringValues(Guid.NewGuid().ToString());
-                context.Request.Headers.Add(HeaderConstants.CorrelationId, correlationId);
+                context.Request.Headers.Append(HeaderConstants.CorrelationId, correlationId);
             }
 
             context.Response.OnStarting(() =>
             {
                 if (!context.Response.Headers.ContainsKey(HeaderConstants.CorrelationId))
                 {
-                    context.Response.Headers.Add(HeaderConstants.CorrelationId, correlationId);
+                    context.Response.Headers.Append(HeaderConstants.CorrelationId, correlationId);
                 }
 
                 return Task.CompletedTask;
