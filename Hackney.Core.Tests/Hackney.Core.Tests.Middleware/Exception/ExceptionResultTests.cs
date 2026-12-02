@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+﻿using AwesomeAssertions;
 using Hackney.Core.Middleware.Exception;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Serialization;
