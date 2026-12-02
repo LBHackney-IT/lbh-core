@@ -108,7 +108,7 @@ public class DynamoDbFixtureTests
         ]);
 
         // act, assert
-        act.Should().Throw<ArgumentException>().Where(ex => ex.ParamName == nameof(TableDef.Name));
+        act.Should().Throw<ArgumentException>().Where(ex => ex.ParamName == "table.Name");
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class DynamoDbFixtureTests
         ]);
 
         // act, assert
-        act.Should().Throw<ArgumentException>().Where(ex => ex.ParamName == nameof(TableDef.KeyName));
+        act.Should().Throw<ArgumentException>().Where(ex => ex.ParamName == "table.KeyName");
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class DynamoDbFixtureTests
         ]);
 
         // act, assert
-        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == nameof(TableDef.KeyType));
+        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == "table.KeyType");
     }
 
     [Fact]
@@ -164,7 +164,7 @@ public class DynamoDbFixtureTests
         ]);
 
         // act, assert
-        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == nameof(TableDef.RangeKeyType));
+        act.Should().Throw<ArgumentNullException>().Where(ex => ex.ParamName == "rangeKeyType");
     }
 
     [Fact]

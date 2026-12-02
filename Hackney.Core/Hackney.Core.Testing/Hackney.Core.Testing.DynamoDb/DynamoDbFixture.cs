@@ -66,9 +66,9 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
         foreach (var table in tables)
         {
             ArgumentNullException.ThrowIfNull(table);
-            ArgumentException.ThrowIfNullOrEmpty(table.Name, nameof(TableDef.Name));
-            ArgumentException.ThrowIfNullOrEmpty(table.KeyName, nameof(TableDef.KeyName));
-            ArgumentNullException.ThrowIfNull(table.KeyType, nameof(TableDef.KeyType));
+            ArgumentException.ThrowIfNullOrEmpty(table.Name);
+            ArgumentException.ThrowIfNullOrEmpty(table.KeyName);
+            ArgumentNullException.ThrowIfNull(table.KeyType);
 
             try
             {
@@ -110,7 +110,7 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
         if (!string.IsNullOrEmpty(table.RangeKeyName))
         {
             var rangeKeyType = table.RangeKeyType;
-            ArgumentNullException.ThrowIfNull(rangeKeyType, nameof(TableDef.RangeKeyType));
+            ArgumentNullException.ThrowIfNull(rangeKeyType);
 
             keySchema.Add(new KeySchemaElement(table.RangeKeyName, KeyType.RANGE));
             attributes.Add(new AttributeDefinition(table.RangeKeyName, rangeKeyType));
@@ -158,7 +158,7 @@ public sealed class DynamoDbFixture : IDynamoDbFixture
     {
         if (table.AttributeTypes.TryGetValue(attributeName, out var attributeType))
         {
-            ArgumentNullException.ThrowIfNull(attributeType, nameof(TableDef.AttributeTypes));
+            ArgumentNullException.ThrowIfNull(attributeType);
             return attributeType;
         }
 
