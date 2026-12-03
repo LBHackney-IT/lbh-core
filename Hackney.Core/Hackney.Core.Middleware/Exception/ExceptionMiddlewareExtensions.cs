@@ -24,7 +24,7 @@ public static class ExceptionMiddlewareExtensions
         });
     }
 
-    public static async Task HandleExceptions(HttpContext context, ILogger logger)
+    internal static async Task HandleExceptions(HttpContext context, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(logger);
