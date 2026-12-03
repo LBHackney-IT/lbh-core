@@ -2,6 +2,8 @@
 
 ASP.NET Core middleware used by Hackney Web API services for correlation ids, request logging scope, exception responses, and request-body buffering.
 
+Upgrading from v1? See the [migration guide](MIGRATION.md).
+
 Middleware runs in the order it is registered in `Startup.Configure()` / the request pipeline. Register correlation before exception handling and logging scope when those features should share the same correlation id.
 
 ## Correlation middleware
