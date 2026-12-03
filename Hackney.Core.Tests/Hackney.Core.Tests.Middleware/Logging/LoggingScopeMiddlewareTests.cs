@@ -59,6 +59,28 @@ public class LoggingScopeMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_SanitizesNewlinesInCorrelationIdAndCallerIdentity()
+    {
+        // arrange
+        _httpContext.Request.Headers[HeaderConstants.CorrelationId] = "corr\r\n-injected";
+        _mockTokenFactory.Setup(x => x.DecodeStandardToken(AuthHeader)).Returns(new Token
+        {
+            Sub = "sub-1",
+            Groups = [],
+            Email = "user\r\n@test.com",
+            Name = "Test User"
+        });
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
+
+        // act
+        await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
+
+        // assert
+        var expectedState = "CorrelationId: corr-injected; CallerIdentity: user@test.com";
+        _mockLogger.Verify(x => x.BeginScope(It.Is<object>(y => y.ToString() == expectedState)), Times.Once());
+    }
+
+    [Fact]
     public async Task InvokeAsync_BeginsLoggingScopeWithTokenId_WhenTokenIsLegacyMachine()
     {
         // arrange

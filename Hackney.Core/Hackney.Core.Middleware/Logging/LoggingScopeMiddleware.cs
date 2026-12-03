@@ -26,10 +26,17 @@ public class LoggingScopeMiddleware
         var authorizationHeader = context.Request.Headers.GetHeaderValue(HeaderNames.Authorization)?.Trim();
         var callerIdentity = ResolveCallerIdentity(tokenFactory, authorizationHeader);
 
-        using var _ = logger.BeginScope("CorrelationId: {CorrelationId}; CallerIdentity: {CallerIdentity}", correlationId, callerIdentity);
+        using var _ = logger.BeginScope(
+            "CorrelationId: {CorrelationId}; CallerIdentity: {CallerIdentity}",
+            SanitizeForLog(correlationId),
+            SanitizeForLog(callerIdentity));
 
         await _next(context).ConfigureAwait(false);
     }
+
+    private static string? SanitizeForLog(string? value) =>
+        value?.Replace("\r", string.Empty, StringComparison.Ordinal)
+             .Replace("\n", string.Empty, StringComparison.Ordinal);
 
     private static string? ResolveCallerIdentity(ITokenFactory tokenFactory, string? authorizationHeader)
     {
