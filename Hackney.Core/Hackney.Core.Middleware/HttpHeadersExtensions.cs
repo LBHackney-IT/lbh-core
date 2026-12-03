@@ -15,8 +15,7 @@ public static class HttpHeadersExtensions
     public static string? GetHeaderValue(this IHeaderDictionary headers, string key)
     {
         ArgumentNullException.ThrowIfNull(headers);
-        if (string.IsNullOrEmpty(key))
-            throw new ArgumentNullException(nameof(key));
+        ArgumentException.ThrowIfNullOrWhiteSpace(key);
 
         if (headers.TryGetValue(key, out var val))
             return val.FirstOrDefault();

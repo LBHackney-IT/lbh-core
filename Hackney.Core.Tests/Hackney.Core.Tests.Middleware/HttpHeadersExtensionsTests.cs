@@ -34,16 +34,26 @@ public class HttpHeadersExtensionsTests
         func.Should().Throw<ArgumentNullException>();
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public void GetHeaderValue_ThrowsArgumentNullException_WhenKeyIsNullOrEmpty(string? key)
+    [Fact]
+    public void GetHeaderValue_ThrowsArgumentNullException_WhenKeyIsNull()
     {
         // arrange & act
-        Func<string?> func = () => _mockHeaders.Object.GetHeaderValue(key!);
+        Func<string?> func = () => _mockHeaders.Object.GetHeaderValue(null!);
 
         // assert
         func.Should().Throw<ArgumentNullException>();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void GetHeaderValue_ThrowsArgumentException_WhenKeyIsEmptyOrWhitespace(string key)
+    {
+        // arrange & act
+        Func<string?> func = () => _mockHeaders.Object.GetHeaderValue(key);
+
+        // assert
+        func.Should().Throw<ArgumentException>();
     }
 
     [Fact]
