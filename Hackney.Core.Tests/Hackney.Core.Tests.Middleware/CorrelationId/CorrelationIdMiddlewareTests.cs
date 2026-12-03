@@ -50,6 +50,24 @@ public class CorrelationIdMiddlewareTests
         httpContext.Request.Headers[HeaderConstants.CorrelationId].Should().HaveCountGreaterThan(0);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task InvokeAsync_ReplacesCorrelationId_WhenHeaderIsEmptyOrWhitespace(string blankHeaderValue)
+    {
+        // arrange
+        var middleware = new CorrelationIdMiddleware(null);
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, blankHeaderValue);
+
+        // act
+        await middleware.InvokeAsync(httpContext);
+
+        // assert
+        var correlationId = httpContext.Request.Headers[HeaderConstants.CorrelationId].ToString();
+        Guid.TryParse(correlationId, out _).Should().BeTrue();
+    }
+
     [Fact]
     public async Task InvokeAsync_CallsNextDelegate()
     {

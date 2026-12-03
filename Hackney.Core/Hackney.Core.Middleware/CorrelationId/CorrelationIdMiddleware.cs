@@ -17,11 +17,12 @@ public class CorrelationIdMiddleware
         ArgumentNullException.ThrowIfNull(context);
 
         var correlationIdProvided =
-            context.Request.Headers.TryGetValue(HeaderConstants.CorrelationId, out var correlationId);
+            context.Request.Headers.TryGetValue(HeaderConstants.CorrelationId, out var correlationId)
+            && !string.IsNullOrWhiteSpace(correlationId.ToString());
         if (!correlationIdProvided)
         {
             correlationId = new StringValues(Guid.NewGuid().ToString());
-            context.Request.Headers.Append(HeaderConstants.CorrelationId, correlationId);
+            context.Request.Headers[HeaderConstants.CorrelationId] = correlationId;
         }
 
         context.Response.OnStarting(() =>
