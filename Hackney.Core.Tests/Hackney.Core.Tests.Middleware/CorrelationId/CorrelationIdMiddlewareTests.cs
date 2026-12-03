@@ -24,7 +24,7 @@ public class CorrelationIdMiddlewareTests
     public async Task InvokeAsync_PreservesCorrelationId_WhenHeaderAlreadyExists()
     {
         // arrange
-        var middleware = new CorrelationIdMiddleware(null);
+        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
         var httpContext = new DefaultHttpContext();
         var headerValue = "123";
         httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, headerValue);
@@ -40,7 +40,7 @@ public class CorrelationIdMiddlewareTests
     public async Task InvokeAsync_AddsCorrelationId_WhenHeaderIsMissing()
     {
         // arrange
-        var middleware = new CorrelationIdMiddleware(null);
+        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
         var httpContext = new DefaultHttpContext();
 
         // act
@@ -56,7 +56,7 @@ public class CorrelationIdMiddlewareTests
     public async Task InvokeAsync_ReplacesCorrelationId_WhenHeaderIsEmptyOrWhitespace(string blankHeaderValue)
     {
         // arrange
-        var middleware = new CorrelationIdMiddleware(null);
+        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
         var httpContext = new DefaultHttpContext();
         httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, blankHeaderValue);
 
@@ -143,13 +143,23 @@ public class CorrelationIdMiddlewareTests
     public async Task InvokeAsync_ThrowsArgumentNullException_WhenContextIsNull()
     {
         // arrange
-        var middleware = new CorrelationIdMiddleware(null);
+        var middleware = new CorrelationIdMiddleware(_ => Task.CompletedTask);
 
         // act
         Func<Task> act = () => middleware.InvokeAsync(null!);
 
         // assert
         await act.Should().ThrowAsync<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void Constructor_ThrowsArgumentNullException_WhenNextIsNull()
+    {
+        // arrange & act
+        Action act = () => _ = new CorrelationIdMiddleware(null!);
+
+        // assert
+        act.Should().Throw<ArgumentNullException>();
     }
 
     [Fact]

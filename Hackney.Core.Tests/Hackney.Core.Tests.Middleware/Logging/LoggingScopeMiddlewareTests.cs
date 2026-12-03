@@ -48,7 +48,7 @@ public class LoggingScopeMiddlewareTests
     public async Task InvokeAsync_BeginsLoggingScopeWithUserEmail_WhenTokenIsUser()
     {
         // arrange
-        var middleware = new LoggingScopeMiddleware(null);
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
 
         // act
         await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
@@ -69,7 +69,7 @@ public class LoggingScopeMiddlewareTests
             ConsumerName = "legacy-service",
             ConsumerType = "api"
         });
-        var middleware = new LoggingScopeMiddleware(null);
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
 
         // act
         await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
@@ -89,7 +89,7 @@ public class LoggingScopeMiddlewareTests
             ClientId = CognitoClientId,
             Scopes = []
         });
-        var middleware = new LoggingScopeMiddleware(null);
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
 
         // act
         await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
@@ -109,7 +109,7 @@ public class LoggingScopeMiddlewareTests
         _httpContext.Request.Headers.Remove(HeaderNames.Authorization);
         if (headerValue is not null)
             _httpContext.Request.Headers.Append(HeaderNames.Authorization, new StringValues(headerValue));
-        var middleware = new LoggingScopeMiddleware(null);
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
 
         // act
         await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
@@ -125,7 +125,7 @@ public class LoggingScopeMiddlewareTests
     {
         // arrange
         _mockTokenFactory.Setup(x => x.IdentifyHackneyToken(AuthHeader)).Returns(HackneyTokenType.Unknown);
-        var middleware = new LoggingScopeMiddleware(null);
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
 
         // act
         await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
@@ -146,7 +146,7 @@ public class LoggingScopeMiddlewareTests
         _mockTokenFactory.Setup(x => x.DecodeStandardToken(AuthHeader)).Returns((Token?)null);
         _mockTokenFactory.Setup(x => x.Decode<LegacyMachineToken>(AuthHeader)).Returns((LegacyMachineToken?)null);
         _mockTokenFactory.Setup(x => x.DecodeCognitoM2MToken(AuthHeader)).Returns((CognitoM2MToken?)null);
-        var middleware = new LoggingScopeMiddleware(null);
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
 
         // act
         await middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, _mockLogger.Object);
@@ -205,7 +205,7 @@ public class LoggingScopeMiddlewareTests
     public async Task InvokeAsync_ThrowsArgumentNullException_WhenContextIsNull()
     {
         // arrange
-        var middleware = new LoggingScopeMiddleware(null);
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
 
         // act
         Func<Task> act = () => middleware.InvokeAsync(null!, _mockTokenFactory.Object, _mockLogger.Object);
@@ -218,7 +218,7 @@ public class LoggingScopeMiddlewareTests
     public async Task InvokeAsync_ThrowsArgumentNullException_WhenTokenFactoryIsNull()
     {
         // arrange
-        var middleware = new LoggingScopeMiddleware(null);
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
 
         // act
         Func<Task> act = () => middleware.InvokeAsync(_httpContext, null!, _mockLogger.Object);
@@ -231,13 +231,23 @@ public class LoggingScopeMiddlewareTests
     public async Task InvokeAsync_ThrowsArgumentNullException_WhenLoggerIsNull()
     {
         // arrange
-        var middleware = new LoggingScopeMiddleware(null);
+        var middleware = new LoggingScopeMiddleware(_ => Task.CompletedTask);
 
         // act
         Func<Task> act = () => middleware.InvokeAsync(_httpContext, _mockTokenFactory.Object, null!);
 
         // assert
         await act.Should().ThrowAsync<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void Constructor_ThrowsArgumentNullException_WhenNextIsNull()
+    {
+        // arrange & act
+        Action act = () => _ = new LoggingScopeMiddleware(null!);
+
+        // assert
+        act.Should().Throw<ArgumentNullException>();
     }
 
     [Fact]

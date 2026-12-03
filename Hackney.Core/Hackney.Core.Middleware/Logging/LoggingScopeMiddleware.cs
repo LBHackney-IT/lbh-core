@@ -8,10 +8,11 @@ namespace Hackney.Core.Middleware.Logging;
 
 public class LoggingScopeMiddleware
 {
-    private readonly RequestDelegate? _next;
+    private readonly RequestDelegate _next;
 
-    public LoggingScopeMiddleware(RequestDelegate? next)
+    public LoggingScopeMiddleware(RequestDelegate next)
     {
+        ArgumentNullException.ThrowIfNull(next);
         _next = next;
     }
 
@@ -27,8 +28,7 @@ public class LoggingScopeMiddleware
 
         using var _ = logger.BeginScope("CorrelationId: {CorrelationId}; CallerIdentity: {CallerIdentity}", correlationId, callerIdentity);
 
-        if (_next is not null)
-            await _next(context).ConfigureAwait(false);
+        await _next(context).ConfigureAwait(false);
     }
 
     private static string? ResolveCallerIdentity(ITokenFactory tokenFactory, string? authorizationHeader)

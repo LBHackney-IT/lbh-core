@@ -5,10 +5,11 @@ namespace Hackney.Core.Middleware.CorrelationId;
 
 public class CorrelationIdMiddleware
 {
-    private readonly RequestDelegate? _next;
+    private readonly RequestDelegate _next;
 
-    public CorrelationIdMiddleware(RequestDelegate? next)
+    public CorrelationIdMiddleware(RequestDelegate next)
     {
+        ArgumentNullException.ThrowIfNull(next);
         _next = next;
     }
 
@@ -35,7 +36,6 @@ public class CorrelationIdMiddleware
             return Task.CompletedTask;
         });
 
-        if (_next is not null)
-            await _next(context).ConfigureAwait(false);
+        await _next(context).ConfigureAwait(false);
     }
 }
