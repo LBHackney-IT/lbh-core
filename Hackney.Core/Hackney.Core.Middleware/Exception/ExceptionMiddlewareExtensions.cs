@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Hackney.Core.Middleware.Exception;
@@ -8,10 +9,34 @@ namespace Hackney.Core.Middleware.Exception;
 public static class ExceptionMiddlewareExtensions
 {
     /// <summary>
+    /// Adds a custom exception handler middleware to the MVC request pipeline, resolving
+    /// an <see cref="ILogger"/> from the request's DI container.
+    /// This handler will log the exception and then return a standard exception response to the caller.
+    /// </summary>
+    /// <param name="app">The application builder</param>
+    /// <returns>The application builder</returns>
+    public static IApplicationBuilder UseCustomExceptionHandler(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        return app.UseExceptionHandler(appError =>
+        {
+            appError.Run(context =>
+            {
+                var logger = context.RequestServices
+                    .GetRequiredService<ILoggerFactory>()
+                    .CreateLogger(typeof(ExceptionMiddlewareExtensions).FullName!);
+                return HandleExceptions(context, logger);
+            });
+        });
+    }
+
+    /// <summary>
     /// Adds a custom exception handler middleware to the MVC request pipeline.
     /// This handler will log the exception and then return a standard exception response to the caller.
     /// </summary>
-    /// <param name="builder">The application builder</param>
+    /// <param name="app">The application builder</param>
+    /// <param name="logger">The logger used to log unhandled exceptions</param>
     /// <returns>The application builder</returns>
     public static IApplicationBuilder UseCustomExceptionHandler(this IApplicationBuilder app, ILogger logger)
     {

@@ -47,15 +47,14 @@ Register correlation middleware before this handler if error responses should in
 
 ```csharp
 using Hackney.Core.Middleware.Exception;
-using Microsoft.Extensions.Logging;
 
 namespace SomeApi
 {
     public class Startup
     {
-        public static void Configure(IApplicationBuilder app, IWebHostEnvironment env, ILogger<Startup> logger)
+        public static void Configure(IApplicationBuilder app, IWebHostEnvironment env)
         {
-            app.UseCustomExceptionHandler(logger);
+            app.UseCustomExceptionHandler();
         }
     }
 }

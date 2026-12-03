@@ -187,6 +187,68 @@ public class ExceptionMiddlewareTests
     }
 
     [Fact]
+    public void UseCustomExceptionHandlerWithoutLogger_ThrowsArgumentNullException_WhenAppIsNull()
+    {
+        // arrange
+        IApplicationBuilder app = null!;
+
+        // act
+        Action act = () => app.UseCustomExceptionHandler();
+
+        // assert
+        act.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public async Task UseCustomExceptionHandlerWithoutLogger_ResolvesLoggerFromDIAndWritesErrorResponse_WhenPipelineThrows()
+    {
+        // arrange
+        var mockLoggerFactory = new Mock<ILoggerFactory>();
+        mockLoggerFactory.Setup(x => x.CreateLogger(It.IsAny<string>())).Returns(_mockLogger.Object);
+
+        using var diagnosticListener = new DiagnosticListener("Test");
+
+        var services = new ServiceCollection();
+        services.AddSingleton(mockLoggerFactory.Object);
+        services.AddMetrics();
+        services.AddSingleton(diagnosticListener);
+
+        var serviceProvider = services.BuildServiceProvider();
+
+        var app = new ApplicationBuilder(serviceProvider);
+        app.UseCustomExceptionHandler();
+
+        var exMessage = "Unhandled DI pipeline exception";
+        app.Run(_ => throw new InvalidOperationException(exMessage));
+
+        RequestDelegate requestPipeline = app.Build();
+
+        var httpContext = new DefaultHttpContext
+        {
+            TraceIdentifier = _traceId,
+            RequestServices = serviceProvider
+        };
+        httpContext.Request.Headers.Append(HeaderConstants.CorrelationId, new StringValues(_correlationId));
+        httpContext.Response.Body = new MemoryStream();
+
+        // act
+        await requestPipeline(httpContext);
+
+        // assert
+        httpContext.Response.StatusCode.Should().Be(DEFAULTERRORCODE);
+        httpContext.Response.ContentType.Should().Be("application/json");
+        httpContext.Response.Body.Position = 0;
+
+        using var reader = new StreamReader(httpContext.Response.Body);
+
+        var actual = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var expected = new ExceptionResult(exMessage, _traceId, _correlationId, DEFAULTERRORCODE).ToString();
+
+        actual.Should().Be(expected);
+        _mockLogger.VerifyContains(LogLevel.Error, "Request failed.", Times.Once());
+    }
+
+    [Fact]
     public void UseCustomExceptionHandler_ThrowsArgumentNullException_WhenLoggerIsNull()
     {
         // arrange
