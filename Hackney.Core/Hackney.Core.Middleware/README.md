@@ -6,7 +6,7 @@ Middleware runs in the order it is registered in `Startup.Configure()` / the req
 
 ## Correlation middleware
 
-Ensures every incoming request has an `x-correlation-id` header. If the header is missing, a new GUID is generated and added to the request. The same value is written to the response headers when the response starts.
+Ensures every incoming request has an `x-correlation-id` header. If the header is missing, empty, or whitespace, a new GUID is generated and added to the request. The same value is written to the response headers when the response starts.
 
 ```csharp
 using Hackney.Core.Middleware.CorrelationId;
@@ -68,7 +68,7 @@ Opens a logging scope for each request that includes the correlation id (`Correl
 - **Legacy machine token:** `Id`
 - **Cognito M2M token:** `ClientId`
 
-Other log statements in that request then carry this data without repeating it.
+Other log statements in that request then carry this data without repeating it. Newline characters (`\r`, `\n`) are stripped from both values before entering the logging scope.
 
 Requires `ITokenFactory` to be registered (for example with `services.AddTokenFactory()` from `Hackney.Core.JWT`).
 
