@@ -1,41 +1,41 @@
 ﻿using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
-using System;
-using System.Threading.Tasks;
 
-namespace Hackney.Core.Middleware.CorrelationId
+namespace Hackney.Core.Middleware.CorrelationId;
+
+public class CorrelationIdMiddleware
 {
-    public class CorrelationIdMiddleware
-    {
-        private readonly RequestDelegate _next;
+    private readonly RequestDelegate _next;
 
-        public CorrelationIdMiddleware(RequestDelegate next)
+    public CorrelationIdMiddleware(RequestDelegate next)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        _next = next;
+    }
+
+    public async Task InvokeAsync(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        var correlationIdProvided =
+            context.Request.Headers.TryGetValue(HeaderConstants.CorrelationId, out var correlationId)
+            && !string.IsNullOrWhiteSpace(correlationId.ToString());
+        if (!correlationIdProvided)
         {
-            _next = next;
+            correlationId = new StringValues(Guid.NewGuid().ToString());
+            context.Request.Headers[HeaderConstants.CorrelationId] = correlationId;
         }
 
-        public async Task InvokeAsync(HttpContext context)
+        context.Response.OnStarting(() =>
         {
-            var correlationIdProvided =
-                context.Request.Headers.TryGetValue(HeaderConstants.CorrelationId, out var correlationId);
-            if (!correlationIdProvided)
+            if (!context.Response.Headers.ContainsKey(HeaderConstants.CorrelationId))
             {
-                correlationId = new StringValues(Guid.NewGuid().ToString());
-                context.Request.Headers.Add(HeaderConstants.CorrelationId, correlationId);
+                context.Response.Headers.Append(HeaderConstants.CorrelationId, correlationId);
             }
 
-            context.Response.OnStarting(() =>
-            {
-                if (!context.Response.Headers.ContainsKey(HeaderConstants.CorrelationId))
-                {
-                    context.Response.Headers.Add(HeaderConstants.CorrelationId, correlationId);
-                }
+            return Task.CompletedTask;
+        });
 
-                return Task.CompletedTask;
-            });
-
-            if (_next != null)
-                await _next(context).ConfigureAwait(false);
-        }
+        await _next(context).ConfigureAwait(false);
     }
 }

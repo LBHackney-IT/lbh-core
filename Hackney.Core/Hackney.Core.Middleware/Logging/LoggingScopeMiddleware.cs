@@ -2,45 +2,67 @@ using Hackney.Core.JWT;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using System.Diagnostics.CodeAnalysis;
-using System.Threading.Tasks;
+using Microsoft.Net.Http.Headers;
 
-namespace Hackney.Core.Middleware.Logging
+namespace Hackney.Core.Middleware.Logging;
+
+public class LoggingScopeMiddleware
 {
-    public class LoggingScopeMiddleware
+    private readonly RequestDelegate _next;
+
+    public LoggingScopeMiddleware(RequestDelegate next)
     {
-        private readonly RequestDelegate _next;
-
-        public LoggingScopeMiddleware(RequestDelegate next)
-        {
-            _next = next;
-        }
-
-        public async Task InvokeAsync(HttpContext context, ITokenFactory tokenFactory, ILogger<LoggingScopeMiddleware> logger)
-        {
-            var correlationId = context.Request.Headers.GetHeaderValue(HeaderConstants.CorrelationId);
-            var token = tokenFactory.Create(context.Request.Headers);
-            var userEmail = token?.Email;
-
-            using (logger.BeginScope("CorrelationId: {CorrelationId}; UserEmail: {UserEmail}", correlationId, userEmail))
-            {
-                if (_next != null)
-                    await _next(context).ConfigureAwait(false);
-            }
-        }
+        ArgumentNullException.ThrowIfNull(next);
+        _next = next;
     }
 
-    [ExcludeFromCodeCoverage]
-    public static class LoggingScopeMiddlewareExtensions
+    public async Task InvokeAsync(HttpContext context, ITokenFactory tokenFactory, ILogger<LoggingScopeMiddleware> logger)
     {
-        /// <summary>
-        /// Adds the LoggingScope middleware to the MVC request pipeline
-        /// </summary>
-        /// <param name="builder">The application builder</param>
-        /// <returns>The application builder</returns>
-        public static IApplicationBuilder UseLoggingScope(this IApplicationBuilder builder)
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(tokenFactory);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        var correlationId = context.Request.Headers.GetHeaderValue(HeaderConstants.CorrelationId);
+        var authorizationHeader = context.Request.Headers.GetHeaderValue(HeaderNames.Authorization)?.Trim();
+        var callerIdentity = ResolveCallerIdentity(tokenFactory, authorizationHeader);
+
+        using var _ = logger.BeginScope(
+            "CorrelationId: {CorrelationId}; CallerIdentity: {CallerIdentity}",
+            SanitizeForLog(correlationId),
+            SanitizeForLog(callerIdentity));
+
+        await _next(context).ConfigureAwait(false);
+    }
+
+    private static string? SanitizeForLog(string? value) =>
+        value?.Replace("\r", string.Empty, StringComparison.Ordinal)
+             .Replace("\n", string.Empty, StringComparison.Ordinal);
+
+    private static string? ResolveCallerIdentity(ITokenFactory tokenFactory, string? authorizationHeader)
+    {
+        if (string.IsNullOrWhiteSpace(authorizationHeader))
+            return null;
+
+        return tokenFactory.IdentifyHackneyToken(authorizationHeader) switch
         {
-            return builder.UseMiddleware<LoggingScopeMiddleware>();
-        }
+            HackneyTokenType.User => tokenFactory.DecodeStandardToken(authorizationHeader)?.Email,
+            HackneyTokenType.MachineLegacy => tokenFactory.Decode<LegacyMachineToken>(authorizationHeader)?.Id,
+            HackneyTokenType.CognitoM2M => tokenFactory.DecodeCognitoM2MToken(authorizationHeader)?.ClientId,
+            _ => null
+        };
+    }
+}
+
+public static class LoggingScopeMiddlewareExtensions
+{
+    /// <summary>
+    /// Adds the LoggingScope middleware to the MVC request pipeline
+    /// </summary>
+    /// <param name="builder">The application builder</param>
+    /// <returns>The application builder</returns>
+    public static IApplicationBuilder UseLoggingScope(this IApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        return builder.UseMiddleware<LoggingScopeMiddleware>();
     }
 }

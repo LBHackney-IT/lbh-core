@@ -1,18 +1,44 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
-    <RepositoryUrl>https://github.com/LBHackney-IT/lbh-core</RepositoryUrl>
-    <Authors>London Borough of Hackney Council</Authors>
-    <Company>London Borough of Hackney Council</Company>
-    <Copyright>2021</Copyright>
-    <Description>Common library providing Correlation, Logging Scope and Exception Handling Middleware for use in LBH Web API services.</Description>
-    <NoWarn>S1066;S4457</NoWarn>
-    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+  <PropertyGroup Label="Targeting">
+    <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
-  <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Diagnostics" Version="2.2.0" />
-    <PackageReference Include="Hackney.Core.JWT" Version="1.87.0" />
+  <PropertyGroup Label="Package Metadata">
+    <RepositoryUrl>https://github.com/LBHackney-IT/lbh-core</RepositoryUrl>
+    <Authors>London Borough of Hackney</Authors>
+    <Company>London Borough of Hackney</Company>
+    <Copyright>2021</Copyright>
+    <Description>Common library providing Correlation, Logging Scope and Exception Handling Middleware for use in LBH Web API services.</Description>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Compilation">
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <WarningsAsErrors>Nullable</WarningsAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Packaging">
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup Label="Framework">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+
+  <ItemGroup Label="Nuget Dependencies">
+    <PackageReference Include="Hackney.Core.JWT" Version="3.0.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="Packaging">
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="MIGRATION.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <!-- Needed to test the private logic internal to the package as the tests project is separate -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="Hackney.Core.Tests.Middleware" />
+  </ItemGroup>
+
 </Project>
