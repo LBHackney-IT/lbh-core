@@ -69,6 +69,6 @@ public static class ExceptionMiddlewareExtensions
         var correlationId = context.Request.Headers.GetHeaderValue(HeaderConstants.CorrelationId);
         var exceptionResult = new ExceptionResult(message, context.TraceIdentifier,
             correlationId, context.Response.StatusCode);
-        await context.Response.WriteAsync(exceptionResult.ToString()).ConfigureAwait(false);
+        await context.Response.WriteAsync(exceptionResult.ToString(), context.RequestAborted).ConfigureAwait(false);
     }
 }
