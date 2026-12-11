@@ -18,40 +18,32 @@ get_latest_production_version() {
 }
 
 get_bump_type_and_distance() {
-  local branch=$1
+  local current_branch=$1
   local sha=$2
   local repo=$3
-  
+
   local bump_type="skip"
   local distance=0
+  local bump_branch="$current_branch"
 
-  if [[ "$branch" == major/* ]]; then
-    bump_type="major"
-    distance=$(git rev-list --count origin/release..HEAD 2>/dev/null || echo "1")
-  elif [[ "$branch" == minor/* ]]; then
-    bump_type="minor"
-    distance=$(git rev-list --count origin/release..HEAD 2>/dev/null || echo "1")
-  elif [[ "$branch" == patch/* ]]; then
-    bump_type="patch"
-    distance=$(git rev-list --count origin/release..HEAD 2>/dev/null || echo "1")
-  elif [[ "$branch" == "release" ]]; then
+  if [[ "$current_branch" == "release" ]]; then
     echo "Fetching PR details for merge commit $sha..." >&2
-    
-    local source_branch=$(gh api "/repos/$repo/commits/$sha/pulls" \
+    bump_branch=$(gh api "/repos/$repo/commits/$sha/pulls" \
       --jq '.[0].head.ref' 2>/dev/null || echo "")
-    
-    echo "Detected source branch: $source_branch" >&2
+    echo "Detected PR source branch: $bump_branch" >&2
+  fi
 
-    if [[ "$source_branch" == major/* ]]; then
-      bump_type="major"
-    elif [[ "$source_branch" == minor/* ]]; then
-      bump_type="minor"
-    elif [[ "$source_branch" == patch/* ]]; then
-      bump_type="patch"
-    else
-      echo "Notice: Source branch '$source_branch' is not major/minor/patch. Skipping publish." >&2
-      bump_type="skip" 
-    fi
+  case "$bump_branch" in
+    major/*|minor/*|patch/*)
+      bump_type="${bump_branch%%/*}"
+      ;;
+    *)
+      echo "Notice: Branch '$bump_branch' is not major/minor/patch. Skipping publish." >&2
+      ;;
+  esac
+
+  if [[ "$current_branch" != "release" && "$bump_type" != "skip" ]]; then
+    distance=$(git rev-list --count origin/release..HEAD 2>/dev/null || echo "1")
   fi
 
   echo "$bump_type $distance"
