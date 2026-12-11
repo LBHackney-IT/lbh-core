@@ -22,7 +22,7 @@ get_bump_type_and_distance() {
   local sha=$2
   local repo=$3
   
-  local bump_type="none"
+  local bump_type="skip"
   local distance=0
 
   if [[ "$branch" == major/* ]]; then
