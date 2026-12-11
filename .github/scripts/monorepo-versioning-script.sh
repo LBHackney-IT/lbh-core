@@ -3,18 +3,19 @@
 set -e 
 
 get_latest_production_version() {
-  local package=$1
-  local owner=$2
+  local package=$1 owner=$2 page=1 result="NEXT"
 
   echo "Fetching latest version for $package from GitHub Packages..." >&2
 
-  local version
-  if ! version=$(gh api "/orgs/$owner/packages/nuget/$package/versions" \
-    --jq '[.[] | select(.name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | .[0].name // "0.0.0"' 2>/dev/null); then
-    version="0.0.0"
-  fi
+  while [[ "$result" == "NEXT" ]]; do
+    if ! result=$(gh api "/orgs/$owner/packages/nuget/$package/versions?page=$page" \
+      --jq '([.[] | select(.name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))][0].name) // (if length < 30 then "0.0.0" else "NEXT" end)' 2>/dev/null); then
+      result="0.0.0"
+    fi
+    page=$((page + 1))
+  done
 
-  echo "$version"
+  echo "$result"
 }
 
 get_bump_type_and_distance() {
