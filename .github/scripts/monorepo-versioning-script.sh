@@ -10,7 +10,12 @@ get_latest_production_version() {
   while [[ "$result" == "NEXT" ]]; do
     if ! result=$(gh api "/orgs/$owner/packages/nuget/$package/versions?page=$page" \
       --jq '([.[] | select(.name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))][0].name) // (if length < 30 then "0.0.0" else "NEXT" end)' 2>/dev/null); then
-      result="0.0.0"
+      if jq -e '.status == "404" or .message == "Package not found." or .message == "Not Found"' >/dev/null 2>&1 <<< "$result"; then
+        result="0.0.0"
+      else
+        echo "Error: GitHub Packages API failed: ${result:-unknown error}" >&2
+        return 1
+      fi
     fi
     page=$((page + 1))
   done
