@@ -8,10 +8,9 @@ get_latest_production_version() {
 
   echo "Fetching latest version for $package from GitHub Packages..." >&2
 
-  local version=$(gh api "/orgs/$owner/packages/nuget/$package/versions" \
-    --jq '[.[] | select(.name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | .[0].name' 2>/dev/null || echo "0.0.0")
-
-  if [ -z "$version" ] || [ "$version" == "null" ]; then
+  local version
+  if ! version=$(gh api "/orgs/$owner/packages/nuget/$package/versions" \
+    --jq '[.[] | select(.name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | .[0].name // "0.0.0"' 2>/dev/null); then
     version="0.0.0"
   fi
 
