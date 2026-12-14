@@ -67,8 +67,10 @@ public class CredentialFromTests
         var credentialProvider = new StubCredentialProvider();
         var credentialReference = CredentialFrom.Custom("key", credentialProvider);
 
+        using var serviceProvider = new ServiceCollection().BuildServiceProvider();
+
         // act
-        var resolvedCredentialProvider = credentialReference.Resolve(new ServiceCollection().BuildServiceProvider());
+        var resolvedCredentialProvider = credentialReference.Resolve(serviceProvider);
 
         // assert
         resolvedCredentialProvider.Should().BeSameAs(credentialProvider);
@@ -130,7 +132,8 @@ public class CredentialFromTests
 
         // act
         credentialReference.Register(services);
-        var resolvedCredentialProvider = credentialReference.Resolve(services.BuildServiceProvider());
+        using var serviceProvider = services.BuildServiceProvider();
+        var resolvedCredentialProvider = credentialReference.Resolve(serviceProvider);
 
         // assert
         services.Should().ContainSingle();
@@ -148,7 +151,8 @@ public class CredentialFromTests
         credentialsReference.Register(services);
 
         // act
-        var resolvedCredentialProvider = credentialsReference.Resolve(services.BuildServiceProvider());
+        using var serviceProvider = services.BuildServiceProvider();
+        var resolvedCredentialProvider = credentialsReference.Resolve(serviceProvider);
 
         // assert
         resolvedCredentialProvider.Should().BeOfType<ProviderWithDependency>()
@@ -162,10 +166,10 @@ public class CredentialFromTests
     {
         // arrange
         var credentialsReference = CredentialFrom.Custom<StubCredentialProvider>("key");
-        var credentialProvider = new ServiceCollection().BuildServiceProvider();
+        using var serviceProvider = new ServiceCollection().BuildServiceProvider();
 
         // act
-        Action act = () => credentialsReference.Resolve(credentialProvider);
+        Action act = () => credentialsReference.Resolve(serviceProvider);
 
         // assert
         act.Should().Throw<InvalidOperationException>();

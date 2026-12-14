@@ -45,7 +45,8 @@ public class CredentialFromExtensionTests
         // act
         credentialReference.Register(services);
 
-        var resolvedCredentialProvider = credentialReference.Resolve(services.BuildServiceProvider());
+        using var serviceProvider = services.BuildServiceProvider();
+        var resolvedCredentialProvider = credentialReference.Resolve(serviceProvider);
 
         // assert
         resolvedCredentialProvider.Should().BeOfType<StubCredentialProvider>();
