@@ -1,58 +1,55 @@
 #!/bin/bash
 
-set -e 
+set -e
 
 get_latest_production_version() {
-  local package=$1
-  local owner=$2
+  local package=$1 owner=$2 page=1 result="NEXT"
 
   echo "Fetching latest version for $package from GitHub Packages..." >&2
 
-  local version=$(gh api "/orgs/$owner/packages/nuget/$package/versions" \
-    --jq '[.[] | select(.name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))] | .[0].name' 2>/dev/null || echo "0.0.0")
+  while [[ "$result" == "NEXT" ]]; do
+    if ! result=$(gh api "/orgs/$owner/packages/nuget/$package/versions?page=$page" \
+      --jq '([.[] | select(.name | test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))][0].name) // (if length < 30 then "0.0.0" else "NEXT" end)' 2>/dev/null); then
+      if jq -e '.status == "404" or .message == "Package not found." or .message == "Not Found"' >/dev/null 2>&1 <<< "$result"; then
+        result="0.0.0"
+      else
+        echo "Error: GitHub Packages API failed: ${result:-unknown error}" >&2
+        return 1
+      fi
+    fi
+    page=$((page + 1))
+  done
 
-  if [ -z "$version" ] || [ "$version" == "null" ]; then
-    version="0.0.0"
-  fi
-
-  echo "$version"
+  echo "$result"
 }
 
 get_bump_type_and_distance() {
-  local branch=$1
+  local current_branch=$1
   local sha=$2
   local repo=$3
-  
-  local bump_type="none"
+
+  local bump_type="skip"
   local distance=0
+  local bump_branch="$current_branch"
 
-  if [[ "$branch" == major/* ]]; then
-    bump_type="major"
-    distance=$(git rev-list --count origin/release..HEAD 2>/dev/null || echo "1")
-  elif [[ "$branch" == minor/* ]]; then
-    bump_type="minor"
-    distance=$(git rev-list --count origin/release..HEAD 2>/dev/null || echo "1")
-  elif [[ "$branch" == patch/* ]]; then
-    bump_type="patch"
-    distance=$(git rev-list --count origin/release..HEAD 2>/dev/null || echo "1")
-  elif [[ "$branch" == "release" ]]; then
+  if [[ "$current_branch" == "release" ]]; then
     echo "Fetching PR details for merge commit $sha..." >&2
-    
-    local source_branch=$(gh api "/repos/$repo/commits/$sha/pulls" \
-      --jq '.[0].head.ref' 2>/dev/null || echo "")
-    
-    echo "Detected source branch: $source_branch" >&2
+    bump_branch=$(gh api "/repos/$repo/commits/$sha/pulls" \
+      --jq '.[0].head.ref // empty')
+    echo "Detected PR source branch: ${bump_branch:-none}" >&2
+  fi
 
-    if [[ "$source_branch" == major/* ]]; then
-      bump_type="major"
-    elif [[ "$source_branch" == minor/* ]]; then
-      bump_type="minor"
-    elif [[ "$source_branch" == patch/* ]]; then
-      bump_type="patch"
-    else
-      echo "Notice: Source branch '$source_branch' is not major/minor/patch. Skipping publish." >&2
-      bump_type="skip" 
-    fi
+  case "$bump_branch" in
+    major/*|minor/*|patch/*)
+      bump_type="${bump_branch%%/*}"
+      ;;
+    *)
+      echo "Notice: Branch '$bump_branch' is not major/minor/patch. Skipping publish." >&2
+      ;;
+  esac
+
+  if [[ "$current_branch" != "release" && "$bump_type" != "skip" ]]; then
+    distance=$(git rev-list --count origin/release..HEAD 2>/dev/null || echo "1")
   fi
 
   echo "$bump_type $distance"
@@ -61,7 +58,7 @@ get_bump_type_and_distance() {
 calculate_next_version() {
   local current_version=$1
   local bump_type=$2
-  
+
   IFS='.' read -r maj min patch <<< "$current_version"
 
   if [ "$bump_type" == "major" ]; then
@@ -98,11 +95,14 @@ main() {
 
   echo "--- Starting version calculation for $package_name ---"
 
-  local latest_version=$(get_latest_production_version "$package_name" "$owner")
+  local latest_version
+  latest_version=$(get_latest_production_version "$package_name" "$owner")
   echo "Base production version found: $latest_version"
 
-  read -r bump_type distance <<< "$(get_bump_type_and_distance "$branch_name" "$GITHUB_SHA" "$GITHUB_REPOSITORY")"
-  
+  local bump_info bump_type distance
+  bump_info=$(get_bump_type_and_distance "$branch_name" "$GITHUB_SHA" "$GITHUB_REPOSITORY")
+  read -r bump_type distance <<< "$bump_info"
+
   if [ "$bump_type" == "skip" ]; then
     echo "should_publish=false" >> "$GITHUB_OUTPUT"
     echo "Aborting version calculation."
