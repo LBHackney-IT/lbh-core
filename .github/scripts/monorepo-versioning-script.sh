@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -e 
+set -e
 
 get_latest_production_version() {
   local package=$1 owner=$2 page=1 result="NEXT"
@@ -35,8 +35,8 @@ get_bump_type_and_distance() {
   if [[ "$current_branch" == "release" ]]; then
     echo "Fetching PR details for merge commit $sha..." >&2
     bump_branch=$(gh api "/repos/$repo/commits/$sha/pulls" \
-      --jq '.[0].head.ref' 2>/dev/null || echo "")
-    echo "Detected PR source branch: $bump_branch" >&2
+      --jq '.[0].head.ref // empty')
+    echo "Detected PR source branch: ${bump_branch:-none}" >&2
   fi
 
   case "$bump_branch" in
@@ -58,7 +58,7 @@ get_bump_type_and_distance() {
 calculate_next_version() {
   local current_version=$1
   local bump_type=$2
-  
+
   IFS='.' read -r maj min patch <<< "$current_version"
 
   if [ "$bump_type" == "major" ]; then
@@ -95,11 +95,14 @@ main() {
 
   echo "--- Starting version calculation for $package_name ---"
 
-  local latest_version=$(get_latest_production_version "$package_name" "$owner")
+  local latest_version
+  latest_version=$(get_latest_production_version "$package_name" "$owner")
   echo "Base production version found: $latest_version"
 
-  read -r bump_type distance <<< "$(get_bump_type_and_distance "$branch_name" "$GITHUB_SHA" "$GITHUB_REPOSITORY")"
-  
+  local bump_info bump_type distance
+  bump_info=$(get_bump_type_and_distance "$branch_name" "$GITHUB_SHA" "$GITHUB_REPOSITORY")
+  read -r bump_type distance <<< "$bump_info"
+
   if [ "$bump_type" == "skip" ]; then
     echo "should_publish=false" >> "$GITHUB_OUTPUT"
     echo "Aborting version calculation."
