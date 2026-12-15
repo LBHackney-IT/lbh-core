@@ -38,7 +38,7 @@ public sealed class EnvironmentVariableCredentialFromTests
         firstCredentialReference.Key.Should().Be("API_KEY_ONE");
 
         secondCredentialReference.Source.Should().Be("EnvironmentVariable");
-        secondCredentialReference.Key.Should().Be("API_KEY_ONE");
+        secondCredentialReference.Key.Should().Be("API_KEY_TWO");
 
         var services = new ServiceCollection();
         firstCredentialReference.Register(services);
