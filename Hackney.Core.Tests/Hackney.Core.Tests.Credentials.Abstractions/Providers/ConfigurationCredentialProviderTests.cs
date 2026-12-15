@@ -41,7 +41,9 @@ public sealed class ConfigurationCredentialProviderTests
         var credentialProvider = new ConfigurationCredentialProvider(configuration);
 
         // act
-        var credentialValue = await credentialProvider.GetValueAsync(credentialKey);
+        var credentialValue = await credentialProvider.GetValueAsync(
+            credentialKey,
+            TestContext.Current.CancellationToken);
 
         // assert
         credentialValue.Should().Be(expectedCredentialValue);
@@ -64,7 +66,9 @@ public sealed class ConfigurationCredentialProviderTests
         var credentialProvider = new ConfigurationCredentialProvider(configuration);
 
         // act
-        Func<Task> getCredentialValue = () => credentialProvider.GetValueAsync("BlankKey");
+        Func<Task> getCredentialValue = () => credentialProvider.GetValueAsync(
+            "BlankKey",
+            TestContext.Current.CancellationToken);
 
         // assert
         var configurationCredentialException =
@@ -80,7 +84,9 @@ public sealed class ConfigurationCredentialProviderTests
         var credentialProvider = new ConfigurationCredentialProvider(configuration);
 
         // act
-        Func<Task> getCredentialValue = () => credentialProvider.GetValueAsync("NonExistent:Key");
+        Func<Task> getCredentialValue = () => credentialProvider.GetValueAsync(
+            "NonExistent:Key",
+            TestContext.Current.CancellationToken);
 
         // assert
         var configurationCredentialException =
@@ -99,7 +105,9 @@ public sealed class ConfigurationCredentialProviderTests
         var credentialProvider = new ConfigurationCredentialProvider(configuration);
 
         // act
-        Func<Task> getCredentialValue = () => credentialProvider.GetValueAsync(invalidCredentialKey!);
+        Func<Task> getCredentialValue = () => credentialProvider.GetValueAsync(
+            invalidCredentialKey!,
+            TestContext.Current.CancellationToken);
 
         // assert
         await getCredentialValue.Should().ThrowAsync<ArgumentException>();

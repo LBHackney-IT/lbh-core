@@ -34,7 +34,9 @@ public sealed class EnvironmentVariableCredentialProviderTests
             environmentVariableName => environmentVariableName == "VENDOR_API_KEY" ? "super-secret-key" : null);
 
         // act
-        var credentialValue = await environmentVariableCredentialProvider.GetValueAsync("VENDOR_API_KEY");
+        var credentialValue = await environmentVariableCredentialProvider.GetValueAsync(
+            "VENDOR_API_KEY",
+            TestContext.Current.CancellationToken);
 
         // assert
         credentialValue.Should().Be("super-secret-key");
@@ -53,7 +55,9 @@ public sealed class EnvironmentVariableCredentialProviderTests
 
         // act
         Func<Task> getCredentialValue =
-            () => environmentVariableCredentialProvider.GetValueAsync("MISSING_KEY");
+            () => environmentVariableCredentialProvider.GetValueAsync(
+                "MISSING_KEY",
+                TestContext.Current.CancellationToken);
 
         // assert
         var environmentVariableCredentialException =
@@ -74,7 +78,9 @@ public sealed class EnvironmentVariableCredentialProviderTests
 
         // act
         Func<Task> getCredentialValue =
-            () => environmentVariableCredentialProvider.GetValueAsync(invalidCredentialKey!);
+            () => environmentVariableCredentialProvider.GetValueAsync(
+                invalidCredentialKey!,
+                TestContext.Current.CancellationToken);
 
         // assert
         await getCredentialValue.Should().ThrowAsync<ArgumentException>();
@@ -122,7 +128,9 @@ public sealed class EnvironmentVariableCredentialProviderTests
 
             // act
             var credentialValue =
-                await environmentVariableCredentialProvider.GetValueAsync(environmentVariableName);
+                await environmentVariableCredentialProvider.GetValueAsync(
+                    environmentVariableName,
+                    TestContext.Current.CancellationToken);
 
             // assert
             credentialValue.Should().Be("process-secret");

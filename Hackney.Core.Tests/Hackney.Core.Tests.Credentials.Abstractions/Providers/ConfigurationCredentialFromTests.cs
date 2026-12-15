@@ -52,7 +52,9 @@ public sealed class ConfigurationCredentialFromTests
         var firstCredentialProvider = credentialReference.Resolve(serviceProvider);
         var secondCredentialProvider = credentialReference.Resolve(serviceProvider);
 
-        var credentialValue = await firstCredentialProvider.GetValueAsync(credentialReference.Key);
+        var credentialValue = await firstCredentialProvider.GetValueAsync(
+            credentialReference.Key,
+            TestContext.Current.CancellationToken);
 
         // assert
         credentialReference.Source.Should().Be("Configuration");
