@@ -8,27 +8,35 @@ namespace Hackney.Core.Tests.Credentials.Abstractions;
 
 public class CredentialReferenceTests
 {
+    #region Public contract
+
     [Fact]
     public void CredentialReference_PublicContract_HasNotChanged()
     {
-        var type = typeof(CredentialReference);
+        // arrange
+        var credentialReferenceType = typeof(CredentialReference);
         var nullabilityContext = new NullabilityInfoContext();
 
-        type.FullName.Should().Be("Hackney.Core.Credentials.CredentialReference");
-        type.IsSealed.Should().BeTrue();
-
-        var parameters = type
+        // act
+        var constructorParameters = credentialReferenceType
             .GetConstructors(BindingFlags.Public | BindingFlags.Instance)
             .Single()
             .GetParameters();
 
-        parameters.Select(p => (p.Name, p.ParameterType)).Should().Equal(
+        // assert
+        credentialReferenceType.FullName.Should().Be("Hackney.Core.Credentials.CredentialReference");
+        credentialReferenceType.IsSealed.Should().BeTrue();
+
+        constructorParameters.Select(constructorParameter =>
+            (constructorParameter.Name, constructorParameter.ParameterType)).Should().Equal(
             ("Source", typeof(string)),
             ("Key", typeof(string)),
             ("Register", typeof(Action<IServiceCollection>)),
             ("Resolve", typeof(Func<IServiceProvider, ICredentialProvider>)));
 
-        parameters.Should().AllSatisfy(p =>
-            nullabilityContext.Create(p).ReadState.Should().Be(NullabilityState.NotNull));
+        constructorParameters.Should().AllSatisfy(constructorParameter =>
+            nullabilityContext.Create(constructorParameter).ReadState.Should().Be(NullabilityState.NotNull));
     }
+
+    #endregion
 }

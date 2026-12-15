@@ -13,26 +13,28 @@ public class CredentialFromTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Custom_NullOrWhitespaceKey_Throws(string? key)
+    public void Custom_NullOrWhitespaceKey_Throws(string? credentialKey)
     {
         // arrange
-        var provider = new StubCredentialProvider();
+        var credentialProvider = new StubCredentialProvider();
 
         // act
-        Action act = () => CredentialFrom.Custom(key!, provider);
+        Action createCustomCredentialReference = () =>
+            CredentialFrom.Custom(credentialKey!, credentialProvider);
 
         // assert
-        act.Should().Throw<ArgumentException>().WithParameterName("key");
+        createCustomCredentialReference.Should().Throw<ArgumentException>().WithParameterName("key");
     }
 
     [Fact]
     public void Custom_NullProvider_Throws()
     {
         // act
-        Action act = () => CredentialFrom.Custom("key", (ICredentialProvider)null!);
+        Action createCustomCredentialReference = () =>
+            CredentialFrom.Custom("key", (ICredentialProvider)null!);
 
         // assert
-        act.Should().Throw<ArgumentNullException>().WithParameterName("provider");
+        createCustomCredentialReference.Should().Throw<ArgumentNullException>().WithParameterName("provider");
     }
 
     [Fact]
@@ -84,13 +86,14 @@ public class CredentialFromTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void CustomGeneric_NullOrWhitespaceKey_Throws(string? key)
+    public void CustomGeneric_NullOrWhitespaceKey_Throws(string? credentialKey)
     {
         // act
-        Action act = () => CredentialFrom.Custom<StubCredentialProvider>(key!);
+        Action createGenericCredentialReference = () =>
+            CredentialFrom.Custom<StubCredentialProvider>(credentialKey!);
 
         // assert
-        act.Should().Throw<ArgumentException>().WithParameterName("key");
+        createGenericCredentialReference.Should().Throw<ArgumentException>().WithParameterName("key");
     }
 
     [Fact]
@@ -124,9 +127,9 @@ public class CredentialFromTests
     public void CustomGeneric_Register_WhenConsumerHasAlreadyRegisteredProvider_KeepsTheConsumersRegistration()
     {
         // arrange
-        var consumersInstance = new StubCredentialProvider();
+        var consumerCredentialProvider = new StubCredentialProvider();
         var services = new ServiceCollection();
-        services.AddSingleton(consumersInstance);
+        services.AddSingleton(consumerCredentialProvider);
 
         var credentialReference = CredentialFrom.Custom<StubCredentialProvider>("key");
 
@@ -137,7 +140,7 @@ public class CredentialFromTests
 
         // assert
         services.Should().ContainSingle();
-        resolvedCredentialProvider.Should().BeSameAs(consumersInstance);
+        resolvedCredentialProvider.Should().BeSameAs(consumerCredentialProvider);
     }
 
     [Fact]
@@ -147,12 +150,12 @@ public class CredentialFromTests
         var services = new ServiceCollection();
         services.AddSingleton<IFakeDependency>(new FakeDependency("hello"));
 
-        var credentialsReference = CredentialFrom.Custom<ProviderWithDependency>("key");
-        credentialsReference.Register(services);
+        var credentialReference = CredentialFrom.Custom<ProviderWithDependency>("key");
+        credentialReference.Register(services);
 
         // act
         using var serviceProvider = services.BuildServiceProvider();
-        var resolvedCredentialProvider = credentialsReference.Resolve(serviceProvider);
+        var resolvedCredentialProvider = credentialReference.Resolve(serviceProvider);
 
         // assert
         resolvedCredentialProvider.Should().BeOfType<ProviderWithDependency>()
@@ -165,14 +168,14 @@ public class CredentialFromTests
     public void CustomGeneric_Resolve_WhenRegisterWasNeverCalled_Throws()
     {
         // arrange
-        var credentialsReference = CredentialFrom.Custom<StubCredentialProvider>("key");
+        var credentialReference = CredentialFrom.Custom<StubCredentialProvider>("key");
         using var serviceProvider = new ServiceCollection().BuildServiceProvider();
 
         // act
-        Action act = () => credentialsReference.Resolve(serviceProvider);
+        Action resolveCredentialProvider = () => credentialReference.Resolve(serviceProvider);
 
         // assert
-        act.Should().Throw<InvalidOperationException>();
+        resolveCredentialProvider.Should().Throw<InvalidOperationException>();
     }
 
     #endregion

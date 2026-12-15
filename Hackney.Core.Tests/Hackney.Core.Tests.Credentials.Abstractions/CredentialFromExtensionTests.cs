@@ -10,12 +10,12 @@ public static class TestCredentialFromExtensions
 {
     extension(CredentialFrom)
     {
-        public static CredentialReference TestCredentialSource(string key) =>
+        public static CredentialReference TestCredentialSource(string credentialKey) =>
             new(
                 "TestCredentialSource",
-                key,
+                credentialKey,
                 services => services.AddSingleton<StubCredentialProvider>(),
-                sp => sp.GetRequiredService<StubCredentialProvider>()
+                serviceProvider => serviceProvider.GetRequiredService<StubCredentialProvider>()
             );
     }
 }
@@ -27,12 +27,15 @@ public class CredentialFromExtensionTests
     [Fact]
     public void CredentialFrom_CanBeExtendedFromAnotherAssembly_WithStaticExtensionMembers()
     {
+        // arrange
+        const string credentialKey = "some-key";
+
         // act
-        var credentialReference = CredentialFrom.TestCredentialSource("some-key");
+        var credentialReference = CredentialFrom.TestCredentialSource(credentialKey);
 
         // assert
         credentialReference.Source.Should().Be("TestCredentialSource");
-        credentialReference.Key.Should().Be("some-key");
+        credentialReference.Key.Should().Be(credentialKey);
     }
 
     [Fact]
